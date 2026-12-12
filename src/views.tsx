@@ -214,7 +214,7 @@ export function Dashboard(p: Props) {
             <button onClick={() => go("Settings")}>
               personalise your workspace
             </button>
-            . Your data stays in this browser.
+            . Your data stays on this device.
           </span>
         </div>
       )}

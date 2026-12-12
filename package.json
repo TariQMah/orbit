@@ -14,7 +14,9 @@
     "test": "node --test tests/*.test.mjs",
     "e2e": "node tests/browser.mjs",
     "licenses": "node tests/licenses.mjs",
-    "format": "prettier --write src tests"
+    "format": "prettier --write src tests desktop/main.cjs",
+    "desktop": "npm run build && bash desktop/build.sh",
+    "test:desktop": "node tests/desktop.mjs"
   },
   "dependencies": {
     "idb": "8.0.3",

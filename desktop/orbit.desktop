@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Orbit Desktop
+Comment=Plan tasks, goals and events
+Exec=orbit-desktop
+Icon=io.github.arthur_devv.Orbit
+StartupWMClass=io.github.arthur_devv.Orbit
+Terminal=false
+Categories=Office;Calendar;ProjectManagement;
+Keywords=Orbit;planner;tasks;goals;

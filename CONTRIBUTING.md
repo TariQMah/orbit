@@ -20,6 +20,8 @@ npm run licenses
 
 On a minimal Linux CI host, Playwright may also need system libraries. The checks workflow uses `npx playwright install --with-deps chromium firefox`. Browser tests serve the built files on loopback, use disposable profiles and close the server. Set `SCREENSHOTS=1` when running the browser suite to refresh the README images with fictional records.
 
+For desktop changes, follow the [Linux build instructions](docs/desktop.md) and run the packaged desktop suite. Keep main-process privileges out of the renderer. Check the upstream Electron digest and bundled licence notices on runtime upgrades.
+
 ## Design and changes
 
 - Keep data validation and date logic in `src/model.ts`. Update tests and provide migration coverage before changing the backup format. The current store writes one versioned snapshot in an IndexedDB transaction.

@@ -2,16 +2,28 @@
 
 # Orbit
 
-Orbit is a personal planner that brings tasks, measurable goals and a calendar into one browser workspace. Start with what’s due today, see the next event and update your longer-term goals as you go.
+Orbit is a personal planner that brings tasks, measurable goals and a calendar into one workspace. Run it as a standalone Linux desktop app or self-host the web version. Start with what’s due today, see the next event and update your longer-term goals as you go.
 
 [![Checks](https://github.com/arthur-devv/orbit/actions/workflows/checks.yml/badge.svg)](https://github.com/arthur-devv/orbit/actions/workflows/checks.yml)
-[**Download v0.1.0**](https://github.com/arthur-devv/orbit/releases/tag/v0.1.0) · [Self-host](docs/self-hosting.md) · [MIT licence](LICENSE)
+[**Download for Linux x86-64**](https://github.com/arthur-devv/orbit/releases/download/v0.1.0/orbit-0.1.0-linux-x64.tar.gz) · [All downloads](https://github.com/arthur-devv/orbit/releases/tag/v0.1.0) · [Self-host](docs/self-hosting.md) · [MIT licence](LICENSE)
 
 ![Orbit dashboard showing today's tasks, events, active goals and completion rate](docs/dashboard.png)
 
-## Get started
+## Orbit Desktop
 
-**Use the prebuilt app.** Download [orbit-0.1.0-web.zip](https://github.com/arthur-devv/orbit/releases/download/v0.1.0/orbit-0.1.0-web.zip), extract it and serve the extracted directory with a static web server. To try it with Python 3, run the following in that directory and open [localhost:8080](http://localhost:8080).
+Download the Linux archive and SHA256SUMS from the [release](https://github.com/arthur-devv/orbit/releases/tag/v0.1.0). Verify the checksum and extract it in a fresh directory.
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+tar -xzf orbit-0.1.0-linux-x64.tar.gz
+./Orbit/orbit-desktop
+```
+
+Orbit opens in its own window and works offline. Run `./Orbit/install.sh` to add **Orbit Desktop** to your application menu. See [desktop installation and updates](docs/desktop.md).
+
+## Self-host the web app
+
+Download [orbit-0.1.0-web.zip](https://github.com/arthur-devv/orbit/releases/download/v0.1.0/orbit-0.1.0-web.zip), extract it and serve the extracted directory with a static web server. To try it with Python 3, run the following in that directory and open [localhost:8080](http://localhost:8080).
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1
@@ -53,7 +65,7 @@ Press **Ctrl/⌘ K** to find a record, **Tab** to move between controls and **Es
 
 ## Where your data lives
 
-Orbit uses IndexedDB in the current browser profile, scoped to the site's protocol, hostname and port. No account, tracking, remote database or paid service is required. Devices, profiles and even different localhost ports have separate workspaces. Clearing site data, private browsing or browser eviction can remove records.
+Orbit Desktop stores your workspace locally in its own app profile. The web version uses IndexedDB in the current browser profile, scoped to the site's protocol, hostname and port. No account, tracking, remote database or paid service is required. Devices, profiles and even different localhost ports have separate workspaces. Clearing site data, private browsing or browser eviction can remove records.
 
 Use **Settings → Export JSON** regularly. Backups contain plain text. Keep them private. **Import JSON** validates a backup and asks before replacing the entire workspace. It does not merge records. A stale tab will ask you to reload if another tab saved first.
 
@@ -61,6 +73,7 @@ Use **Settings → Export JSON** regularly. Backups contain plain text. Keep the
 
 | Layer | Choice |
 | --- | --- |
+| Linux desktop | Electron, sandboxed renderer and a local asset protocol |
 | Interface | React, TypeScript, original SVG artwork and CSS |
 | Storage and validation | IndexedDB through idb, Zod schemas |
 | Production | Vite static build |
@@ -74,4 +87,4 @@ Future candidates include habits, notes, projects, longer-term insights and opti
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/release-0.1.0.md)
 
-Orbit is released under the [MIT licence](LICENSE). The web archive includes the project licence and third-party notices.
+Orbit is released under the [MIT licence](LICENSE). Both downloads include the project licence and third-party notices.

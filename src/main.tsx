@@ -110,7 +110,7 @@ function App({ initial }: { initial: RecordState }) {
       fail(
         e instanceof Error && e.message.startsWith("Orbit changed")
           ? e.message
-          : "Could not save. Check browser storage and try again.",
+          : "Could not save. Check local storage and try again.",
       );
     } finally {
       lock.current = false;
@@ -329,8 +329,8 @@ load()
   .catch(() =>
     root.render(
       <main className="app fallback" role="alert">
-        <h1>Orbit couldn’t open your data</h1>Check that site storage is allowed
-        and that you’re using a compatible version.{" "}
+        <h1>Orbit couldn’t open your data</h1>Check that local storage is
+        allowed and that you’re using a compatible version.{" "}
         <button onClick={() => location.reload()}>Retry</button>
       </main>,
     ),

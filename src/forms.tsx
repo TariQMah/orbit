@@ -404,9 +404,11 @@ export function Settings({
       <section>
         <h2>Local data</h2>
         <p>
-          Your records live in this browser only. Export a backup before
-          clearing site data or changing devices. Backups include all records
-          and preferences in plain text.
+          {location.protocol === "orbit:"
+            ? "Your records live in this desktop app only."
+            : "Your records live in this browser only."}{" "}
+          Export a backup before clearing local data or changing devices.
+          Backups include all records and preferences in plain text.
         </p>
         <div className="tools">
           <button className="secondary" onClick={download}>
@@ -441,7 +443,8 @@ export function Settings({
       </section>
       <section>
         <h2>
-          Orbit <small>v0.1.0</small>
+          Orbit {location.protocol === "orbit:" && "Desktop"}{" "}
+          <small>v0.1.0</small>
         </h2>
         <p>
           An independent personal planner for tasks, goals and events. No
