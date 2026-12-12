@@ -1,0 +1,19 @@
+# Orbit v0.1.0
+
+The first Orbit web release brings tasks, goals and a calendar together on a personal dashboard. Start the day with a short list of what’s due, check upcoming commitments and record progress toward a goal.
+
+## Getting started
+
+Download **orbit-0.1.0-web.zip** and **SHA256SUMS**. Verify the file with `sha256sum -c SHA256SUMS` from the download directory. Extract the ZIP and serve the files at your site root. The archive includes the MIT licence and dependency notices.
+
+To build from source, start with Node.js 24 or later and npm. Run `npm ci`, then `npm run build`. Serve the contents of `dist/` at the root of a dedicated HTTPS site. See [self-hosting](https://github.com/arthur-devv/orbit/blob/v0.1.0/docs/self-hosting.md) for a working configuration.
+
+Open Settings to choose a name, appearance, week start and clock format. Press Ctrl/⌘ K to search. Export JSON before changing browser profiles or moving to a new host.
+
+## Compatibility and scope
+
+- Use a current browser with IndexedDB and JavaScript enabled. There is no remote copy or device sync.
+- Backup schema version 1 supports complete replacement after confirmation. Legacy data formats are unsupported.
+- Events occupy one local date. Overnight, recurring and external events are outside this version.
+- Progress is entered manually. The dashboard summarises completion of tasks due today.
+- The app is in English. Mobile support uses responsive web layouts.
