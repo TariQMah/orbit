@@ -1,0 +1,56 @@
+name: Feature request
+description: Suggest an improvement or a new feature for Orbit.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape Orbit. Please check the [roadmap](https://github.com/arthur-devv/orbit/blob/main/ROADMAP.md) and [existing issues](https://github.com/arthur-devv/orbit/issues) first.
+
+        Orbit is local-first: it works offline, needs no account and keeps data on the device. Ideas that need a server or an external service should explain consent, data ownership and how people export their data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+      placeholder: When I plan my week, I can’t…
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How could Orbit help? Sketches and examples are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you’ve considered
+      description: Workarounds you use now, or other approaches.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Tasks
+        - Projects and subtasks
+        - Goals
+        - Calendar
+        - Home
+        - Settings and backups
+        - Accessibility
+        - Orbit Desktop
+        - Documentation
+        - Other
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to work on this?
+      options:
+        - Yes, I’d like to open a pull request
+        - Maybe, with some guidance
+        - No
+    validations:
+      required: true
