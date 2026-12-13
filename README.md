@@ -90,6 +90,8 @@ Future candidates include habits, notes, projects, longer-term insights and opti
 
 ## Community
 
+Contributions are welcome, and you don’t need to know the codebase to start. Browse issues labelled [good first issue](https://github.com/arthur-devv/orbit/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) for small, well-scoped tasks, or [help wanted](https://github.com/arthur-devv/orbit/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) for larger ones. The [contributing guide](CONTRIBUTING.md) explains setup, tests and pull requests.
+
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/release-1.0.0.md)
 
 Orbit is released under the [MIT licence](LICENSE). Both downloads include the project licence and third-party notices.
