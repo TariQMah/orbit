@@ -1,6 +1,6 @@
 # Security policy
 
-The current v0.1.x release is the focus for security fixes. Older snapshots have no maintenance commitment.
+The latest release is the focus for security fixes. Older snapshots have no maintenance commitment.
 
 ## Report privately
 
