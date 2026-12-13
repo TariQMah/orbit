@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { I, Skyline } from "./art";
 import { TaskEditor, type Composer } from "./forms";
+import { projectLink } from "./links";
 import {
   clock,
   fmt,
   local,
   percent,
   selectTasks,
+  groupTasks,
+  ago,
   shift,
   weekStart,
   type Data,
@@ -32,6 +35,10 @@ export type Props = {
   toggle: (t: Task) => void;
   go: (page: Page) => void;
   composer: Composer;
+  move: (t: Task, date: string) => void;
+  remove: (t: Task) => void;
+  backup: () => void;
+  project: string;
 };
 export const kinds = {
   Task: "Tasks",
@@ -58,16 +65,105 @@ export function Empty({ kind, add }: { kind: Kind; add: Props["add"] }) {
     </div>
   );
 }
+// Todoist-style "more" menu on a task row: quick reschedule and delete.
+function RowMenu({
+  task,
+  today,
+  move,
+  remove,
+}: { task: Task } & Pick<Props, "today" | "move" | "remove">) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open)
+      box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [open]);
+  const choices: [string, string][] = [
+    ["Today", today],
+    ["Tomorrow", shift(today, 1)],
+    ["Next week", shift(today, 7 - ((local(today).getDay() + 6) % 7))],
+    ["No date", ""],
+  ];
+  const act = (fn: () => void) => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div
+      className="menu"
+      ref={box}
+      onBlur={(e) => {
+        if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
+          box.current?.querySelector<HTMLElement>("button")?.focus();
+        }
+        if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+          e.preventDefault();
+          const items = [
+            ...box.current!.querySelectorAll<HTMLElement>("[role=menuitem]"),
+          ];
+          const at = items.indexOf(document.activeElement as HTMLElement);
+          items[
+            (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) %
+              items.length
+          ]?.focus();
+        }
+      }}
+    >
+      <button
+        className="more"
+        aria-label={"More actions for " + task.title}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <I n="dots" size={16} />
+      </button>
+      {open && (
+        <div role="menu" aria-label={"Actions for " + task.title}>
+          {choices
+            .filter(([, d]) => d !== task.date)
+            .map(([label, d]) => (
+              <button
+                role="menuitem"
+                key={label}
+                onClick={() => act(() => move(task, d))}
+              >
+                <I n={d ? "Calendar" : "close"} size={15} />
+                {label}
+              </button>
+            ))}
+          <button
+            role="menuitem"
+            className="danger"
+            onClick={() => act(() => remove(task))}
+          >
+            <I n="trash" size={15} />
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 function TaskRow({
   task,
   toggle,
   today,
   compact,
   composer,
+  move,
+  remove,
 }: { task: Task; compact?: boolean } & Pick<
   Props,
-  "toggle" | "edit" | "today" | "composer"
+  "toggle" | "edit" | "today" | "composer" | "move" | "remove"
 >) {
+  const steps = task.steps.length,
+    stepsDone = task.steps.filter((x) => x.done).length;
   if (composer.inline?.task?.id === task.id)
     return <TaskEditor c={composer} task={task} date={task.date} />;
   return (
@@ -96,6 +192,16 @@ function TaskRow({
             <I n="repeat" size={14} />
           </span>
         )}
+        {steps > 0 && (
+          <small
+            className="progress"
+            title={stepsDone + " of " + steps + " subtasks done"}
+          >
+            <I n="Tasks" size={13} />
+            <span className="sr">Subtasks </span>
+            {stepsDone}/{steps}
+          </small>
+        )}
         {task.category && <small className="tag">{task.category}</small>}
         {!compact && task.date && (
           <small className={task.date < today && !task.done ? "danger" : ""}>
@@ -119,6 +225,9 @@ function TaskRow({
           <I n="flag" size={16} />
         </span>
       </button>
+      {!task.done && (
+        <RowMenu task={task} today={today} move={move} remove={remove} />
+      )}
     </div>
   );
 }
@@ -199,7 +308,11 @@ function SectionTitle({
   );
 }
 export function Dashboard(p: Props) {
-  const { data, today, now, go, add, edit, composer } = p;
+  const { data, today, now, go, add, edit, composer, backup } = p;
+  // Nudge once there is something worth keeping and no export for a week.
+  const stale =
+    data.items.length >= 5 &&
+    (!data.backedUp || data.backedUp <= shift(today, -7));
   const composing = composer.inline?.slot === "today";
   const h = now.getHours();
   const tasks = data.items
@@ -256,6 +369,16 @@ export function Dashboard(p: Props) {
               personalise your workspace
             </button>
             . Your data stays on this device.
+          </span>
+        </div>
+      )}
+      {stale && (
+        <div className="welcome">
+          <I n="clock" />
+          <span>
+            Your last backup was {ago(data.backedUp, today)}. Orbit keeps your
+            data on this device only.{" "}
+            <button onClick={backup}>Export a backup now</button>
           </span>
         </div>
       )}
@@ -371,13 +494,18 @@ export function Tabs({
   );
 }
 export function Lists(p: Props & { kind: "Goal" | "Task" }) {
-  const { kind, data, add, today, edit, composer } = p;
+  const { kind, data, add, today, edit, composer, project } = p;
   const task = kind === "Task";
   const composing = task && composer.inline?.slot === "list";
   const [filter, set] = useState(task ? "All" : "Active"),
     [query, search] = useState(""),
     [sort, order] = useState("Due date"),
-    [cat, category] = useState("");
+    [goalCat, setGoalCat] = useState("");
+  // On Tasks the category is the project in the address (#tasks/Work), so
+  // the sidebar, back button and links all agree.
+  const cat = task ? project : goalCat;
+  const category = (v: string) =>
+    task ? (location.hash = projectLink(v)) : setGoalCat(v);
   const items = data.items.filter((i) => i.kind === kind);
   const cats = Array.from(
     new Set(items.map((i) => i.category).filter(Boolean)),
@@ -403,7 +531,7 @@ export function Lists(p: Props & { kind: "Goal" | "Task" }) {
   return (
     <>
       <header>
-        <h1>{kinds[kind]}</h1>
+        <h1>{task && project ? project : kinds[kind]}</h1>
         <button className="primary" onClick={() => add(kind)}>
           <I n="plus" />
           New {kind.toLowerCase()}
@@ -450,13 +578,33 @@ export function Lists(p: Props & { kind: "Goal" | "Task" }) {
         )}
       </div>
       <section>
-        {results.map((i) =>
-          i.kind === "Task" ? (
-            <TaskRow key={i.id} task={i} {...p} />
-          ) : (
-            <GoalRow key={i.id} goal={i} edit={edit} />
-          ),
-        )}
+        {task && sort === "Due date" && filter !== "Completed"
+          ? groupTasks(results as Task[], today).map((g) => (
+              <div
+                className="group"
+                key={g.key}
+                role="group"
+                aria-labelledby={"group-" + g.key}
+              >
+                <h2
+                  id={"group-" + g.key}
+                  className={g.key === "overdue" ? "danger" : ""}
+                >
+                  {g.label}
+                  <small>{g.tasks.length}</small>
+                </h2>
+                {g.tasks.map((t) => (
+                  <TaskRow key={t.id} task={t} {...p} />
+                ))}
+              </div>
+            ))
+          : results.map((i) =>
+              i.kind === "Task" ? (
+                <TaskRow key={i.id} task={i} {...p} />
+              ) : (
+                <GoalRow key={i.id} goal={i} edit={edit} />
+              ),
+            )}
         {task && (results.length > 0 || composing) && (
           <TaskSlot
             slot="list"
@@ -490,7 +638,16 @@ function byTime(a: Item, b: Item) {
   const key = (v: Item) => v.date + (v.kind === "Event" ? v.start : "");
   return key(a).localeCompare(key(b));
 }
-export function Calendar({ today, data, edit, add, toggle, composer }: Props) {
+export function Calendar({
+  today,
+  data,
+  edit,
+  add,
+  toggle,
+  composer,
+  move: moveTask,
+  remove,
+}: Props) {
   const [view, set] = useState("Month"),
     [date, pick] = useState(today);
   const month = view === "Month",
@@ -668,6 +825,8 @@ export function Calendar({ today, data, edit, add, toggle, composer }: Props) {
                     edit={edit}
                     toggle={toggle}
                     composer={composer}
+                    move={moveTask}
+                    remove={remove}
                     key={i.id}
                   />
                 ) : (

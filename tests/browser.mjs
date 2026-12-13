@@ -207,11 +207,13 @@ async function run(engine) {
       assert.equal((await rows())[0], expected);
     }
     await p.getByLabel("Filter category").selectOption("Home");
+    await p.locator("h1", { hasText: "Home" }).waitFor();
     assert.equal((await rows()).length, 2);
     await p.getByLabel("Search list").fill("OAT");
     assert.deepEqual(await rows(), ["Buy oat milk"]);
     await p.getByLabel("Search list").fill("unknown");
     await click("Clear filters");
+    await p.locator(".task").nth(2).waitFor();
     assert.equal((await rows()).length, 3);
     // Quick-add syntax, recurring tasks, undo and the Q shortcut.
     await p.locator("article").focus();
@@ -251,8 +253,81 @@ async function run(engine) {
     await plants.locator(".row").click();
     await click("Delete");
     await click("Delete permanently");
+    await p.locator(".toast", { hasText: "Task deleted" }).waitFor();
+    await p.locator("dialog").waitFor({ state: "detached" });
     await plants.waitFor({ state: "detached" });
-    assert.equal(await p.locator(".count").textContent(), "1");
+    assert.equal(
+      await p
+        .getByRole("link", { name: "Tasks", exact: true })
+        .locator(".count")
+        .textContent(),
+      "1",
+    );
+    // 1.0: day groups, projects, subtasks, row menu and shortcuts.
+    const groups = () =>
+      p
+        .locator(".group h2")
+        .evaluateAll((els) => els.map((e) => e.firstChild.textContent));
+    assert.deepEqual(await groups(), [
+      "Overdue",
+      "Thursday, Jun 18",
+      "No date",
+    ]);
+    await p.getByRole("link", { name: "Work project" }).click();
+    await p.locator("h1", { hasText: "Work" }).waitFor();
+    assert.ok(p.url().endsWith("#tasks/Work"));
+    assert.deepEqual(await rows(), ["Arrange handover"]);
+    await p.locator("article").focus();
+    await p.keyboard.press("q");
+    assert.equal(await task("category").inputValue(), "Work");
+    await task("title").fill("Draft agenda");
+    await p.getByLabel("Add subtask").fill("Collect topics");
+    await p.getByLabel("Add subtask").press("Enter");
+    await p.getByLabel("Subtask 1", { exact: true }).waitFor();
+    await p.getByLabel("Add subtask").fill("Send invite");
+    await click("Add task");
+    await click("Cancel");
+    const agenda = p.locator(".task").filter({ hasText: "Draft agenda" });
+    await agenda.locator(".progress", { hasText: "0/2" }).waitFor();
+    await agenda.locator(".row").click();
+    await p.getByLabel("Subtask 1 done").check();
+    assert.equal(
+      await p.getByLabel("Subtask 2", { exact: true }).inputValue(),
+      "Send invite",
+    );
+    await click("Save");
+    await agenda.locator(".progress", { hasText: "1/2" }).waitFor();
+    await p
+      .getByRole("button", { name: "More actions for Draft agenda" })
+      .click();
+    await p.getByRole("menuitem", { name: "Tomorrow" }).click();
+    await p.locator(".toast", { hasText: "Moved to tomorrow" }).waitFor();
+    assert.deepEqual(await groups(), ["Tomorrow", "Thursday, Jun 18"]);
+    await p.locator("article").focus();
+    await p.keyboard.press("Control+z");
+    await p.locator(".toast", { hasText: "Undone" }).waitFor();
+    assert.deepEqual(await groups(), ["Today", "Thursday, Jun 18"]);
+    await p
+      .getByRole("button", { name: "More actions for Draft agenda" })
+      .click();
+    await p.keyboard.press("Escape");
+    await p.getByRole("menu").waitFor({ state: "detached" });
+    await p
+      .getByRole("button", { name: "More actions for Draft agenda" })
+      .click();
+    await p.getByRole("menuitem", { name: "Delete" }).click();
+    await agenda.waitFor({ state: "detached" });
+    await p.locator("article").focus();
+    await p.keyboard.press("?");
+    await p.getByRole("heading", { name: "Keyboard shortcuts" }).waitFor();
+    await audit("shortcuts");
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("g");
+    await p.keyboard.press("h");
+    await p.locator("a[aria-current]").filter({ hasText: "Home" }).waitFor();
+    await p.keyboard.press("/");
+    await p.getByRole("searchbox", { name: "Search everything" }).waitFor();
+    await p.keyboard.press("Escape");
     await nav("Home");
     await click("View all active goals");
     await click("Active");
@@ -388,6 +463,7 @@ async function run(engine) {
     const backup = schema.parse(
       JSON.parse(await readFile(await (await downloading).path(), "utf8")),
     );
+    await p.locator(".backed", { hasText: "Last backup: today" }).waitFor();
     assert.equal(backup.items.length, 3);
     assert.equal(backup.name, "Sky");
     await upload({ broken: true });
@@ -399,6 +475,13 @@ async function run(engine) {
     await p.locator("[data-theme=Dark]").waitFor();
     await nav("Home");
     await p.getByRole("heading", { name: "Good morning, Alex." }).waitFor();
+    // The restored sample has never been exported, so Home suggests a backup.
+    const reminder = p.getByText(/Your last backup was never/);
+    await reminder.waitFor();
+    const saving = p.waitForEvent("download");
+    await click("Export a backup now");
+    await saving;
+    await reminder.waitFor({ state: "detached" });
     await p.locator(".toast:empty").waitFor({ state: "attached" });
     await audit("dashboard");
     const screenshot = async (name) => {

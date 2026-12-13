@@ -151,3 +151,60 @@ test("quick add pulls details out of the task name", () => {
     found: [],
   });
 });
+import { groupTasks, projects, ago } from "../src/model.ts";
+test("1.0 fields default for older backups and are validated", () => {
+  const parsed = schema.parse({ ...fresh, backedUp: undefined, items: [task] });
+  assert.equal(parsed.backedUp, "");
+  assert.deepEqual(parsed.items[0].steps, []);
+  const step = { id: crypto.randomUUID(), title: "Step", done: false };
+  assert.ok(valid({ ...task, steps: [step] }));
+  assert.ok(!valid({ ...task, steps: [{ ...step, title: " " }] }));
+  assert.ok(!valid({ ...task, steps: Array(51).fill(step) }));
+  assert.ok(!schema.safeParse({ ...fresh, backedUp: "soon" }).success);
+});
+test("tasks group by day with overdue first and undated last", () => {
+  const today = "2026-06-16";
+  const at = (date, title = date) => ({ ...task, title, date });
+  const groups = groupTasks(
+    [
+      at(""),
+      at("2026-06-20"),
+      at("2026-06-01"),
+      at(today),
+      at("2026-06-17"),
+      at("2026-06-10"),
+    ],
+    today,
+  );
+  assert.deepEqual(
+    groups.map((g) => [g.label, g.tasks.length]),
+    [
+      ["Overdue", 2],
+      ["Today", 1],
+      ["Tomorrow", 1],
+      ["Saturday, Jun 20", 1],
+      ["No date", 1],
+    ],
+  );
+});
+test("projects count open tasks per category", () => {
+  assert.deepEqual(
+    projects([
+      task,
+      { ...task, done: true },
+      { ...task, category: "Home" },
+      { ...task, category: "" },
+      goal,
+    ]),
+    [
+      { name: "Home", open: 1 },
+      { name: "Work", open: 1 },
+    ],
+  );
+});
+test("backup age reads naturally", () => {
+  assert.equal(ago("", "2026-06-16"), "never");
+  assert.equal(ago("2026-06-16", "2026-06-16"), "today");
+  assert.equal(ago("2026-06-15", "2026-06-16"), "yesterday");
+  assert.equal(ago("2026-03-20", "2026-03-30"), "10 days ago");
+});

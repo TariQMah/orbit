@@ -28,6 +28,17 @@ export const itemSchema = z
       done: z.boolean(),
       // Added in 0.2.0. Optional so 0.1.0 backups still import.
       repeat: z.enum(repeats).default(""),
+      // Added in 1.0.0. A checklist of smaller steps.
+      steps: z
+        .array(
+          z.strictObject({
+            id: z.uuid(),
+            title: z.string().trim().min(1).max(150),
+            done: z.boolean(),
+          }),
+        )
+        .max(50)
+        .default([]),
     }),
     z.strictObject({
       ...base,
@@ -61,6 +72,8 @@ export const schema = z
     theme: z.enum(["Dark", "Light", "System"]),
     monday: z.boolean(),
     clock24: z.boolean(),
+    // Added in 1.0.0. The local date of the last JSON export.
+    backedUp: date.or(z.literal("")).default(""),
     items: z.array(itemSchema),
   })
   .refine(
@@ -78,6 +91,7 @@ export const fresh: Data = {
   theme: "Dark",
   monday: true,
   clock24: false,
+  backedUp: "",
   items: [],
 };
 export function day(d = new Date()) {
@@ -323,4 +337,52 @@ export function parseQuick(text: string, today: string): Quick {
   out.title = out.title.replace(/\s+/g, " ").trim();
   out.found.sort((a, b) => text.indexOf(a) - text.indexOf(b));
   return out;
+}
+
+// Splits open tasks into Todoist-style day groups: Overdue, Today, Tomorrow,
+// each later date in order, then tasks without a date.
+export function groupTasks(tasks: Task[], today: string) {
+  const groups = new Map<string, Task[]>();
+  const key = (t: Task) =>
+    !t.date ? "none" : t.date < today ? "overdue" : t.date;
+  for (const t of tasks) {
+    const k = key(t);
+    groups.set(k, [...(groups.get(k) ?? []), t]);
+  }
+  const order = (k: string) =>
+    k === "overdue" ? "0" : k === "none" ? "z" : "1" + k;
+  return [...groups.entries()]
+    .sort(([a], [b]) => order(a).localeCompare(order(b)))
+    .map(([k, list]) => ({
+      key: k,
+      label:
+        k === "overdue"
+          ? "Overdue"
+          : k === "none"
+            ? "No date"
+            : k === today
+              ? "Today"
+              : k === shift(today, 1)
+                ? "Tomorrow"
+                : fmt(k, { weekday: "long", month: "short", day: "numeric" }),
+      tasks: list,
+    }));
+}
+// Open task counts per category, for the sidebar's project list.
+export function projects(items: Item[]) {
+  const counts = new Map<string, number>();
+  for (const i of items)
+    if (i.kind === "Task" && i.category)
+      counts.set(i.category, (counts.get(i.category) ?? 0) + (i.done ? 0 : 1));
+  return [...counts.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, open]) => ({ name, open }));
+}
+// "today", "yesterday" or "N days ago"; "never" for an empty date.
+export function ago(date: string, today: string) {
+  if (!date) return "never";
+  const days = Math.round(
+    (local(today).getTime() - local(date).getTime()) / 864e5,
+  );
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : days + " days ago";
 }

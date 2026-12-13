@@ -5,6 +5,8 @@ import {
   suggestedTimes,
   itemSchema,
   parseQuick,
+  ago,
+  day,
   repeats,
   schema,
   type Data,
@@ -63,7 +65,13 @@ export function Modal({
     </dialog>
   );
 }
-export type Inline = { slot: string; date: string; task?: Task };
+export type Inline = {
+  slot: string;
+  date: string;
+  task?: Task;
+  category?: string;
+};
+type Step = Task["steps"][number];
 export type Composer = {
   inline: Inline | null;
   open: (i: Inline | null) => void;
@@ -100,8 +108,17 @@ export function TaskEditor({
   const [title, setTitle] = useState(task?.title ?? ""),
     [round, next] = useState(0),
     [confirm, ask] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [steps, setSteps] = useState<Step[]>(task?.steps ?? []),
+    [step, setStep] = useState("");
   const form = useRef<HTMLFormElement>(null);
+  function addStep() {
+    if (!step.trim()) return;
+    setSteps([...steps, { id: newId(), title: step.trim(), done: false }]);
+    setStep("");
+  }
+  const editStep = (i: number, change: Partial<Step>) =>
+    setSteps(steps.map((x, j) => (j === i ? { ...x, ...change } : x)));
   // Quick-add syntax only applies to new tasks, so renaming "Monday standup"
   // never moves its date.
   const quick = task ? null : parseQuick(title, c.today);
@@ -138,6 +155,12 @@ export function TaskEditor({
             kind: "Task",
             done: task?.done ?? false,
             id: task?.id ?? newId(),
+            steps: [
+              ...steps.filter((x) => x.title.trim()),
+              ...(step.trim()
+                ? [{ id: newId(), title: step.trim(), done: false }]
+                : []),
+            ],
           });
           if (!parsed.success) {
             const issue = parsed.error.issues[0];
@@ -153,6 +176,8 @@ export function TaskEditor({
           if (task) c.open(null);
           else {
             setTitle("");
+            setSteps([]);
+            setStep("");
             next(round + 1);
           }
         }}
@@ -183,6 +208,51 @@ export function TaskEditor({
           maxLength={4000}
           defaultValue={task?.notes}
         />
+        <fieldset className="steps">
+          <legend className="sr">Subtasks</legend>
+          {steps.map((x, i) => (
+            <div className="step" key={x.id}>
+              <input
+                type="checkbox"
+                aria-label={"Subtask " + (i + 1) + " done"}
+                checked={x.done}
+                onChange={(e) => editStep(i, { done: e.target.checked })}
+              />
+              <input
+                aria-label={"Subtask " + (i + 1)}
+                maxLength={150}
+                value={x.title}
+                className={x.done ? "done" : ""}
+                onChange={(e) => editStep(i, { title: e.target.value })}
+              />
+              <button
+                type="button"
+                aria-label={"Remove subtask " + (i + 1)}
+                onClick={() => setSteps(steps.filter((_, j) => j !== i))}
+              >
+                <I n="close" size={14} />
+              </button>
+            </div>
+          ))}
+          {steps.length < 50 && (
+            <div className="step">
+              <I n="plus" size={14} />
+              <input
+                aria-label="Add subtask"
+                placeholder="Add subtask"
+                maxLength={150}
+                value={step}
+                onChange={(e) => setStep(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addStep();
+                  }
+                }}
+              />
+            </div>
+          )}
+        </fieldset>
         <div className="chips">
           <label title="Due date">
             <I n="Calendar" size={15} />
@@ -217,7 +287,7 @@ export function TaskEditor({
               list={id}
               maxLength={48}
               placeholder="Category"
-              defaultValue={task?.category}
+              defaultValue={task?.category ?? c.inline?.category}
             />
           </label>
           <datalist id={id}>
@@ -295,7 +365,7 @@ export function Editor({
           const values = Object.fromEntries(new FormData(e.currentTarget));
           const extra =
             kind === "Task"
-              ? { done: task?.done ?? false }
+              ? { done: task?.done ?? false, steps: task?.steps ?? [] }
               : kind === "Goal"
                 ? {
                     target: Number(values.target),
@@ -526,27 +596,31 @@ export function Editor({
     </>
   );
 }
+export function exportBackup(data: Data) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+  );
+  a.download = "orbit-backup-" + day() + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 export function Settings({
   data,
   change,
   restore,
   busy,
+  today,
+  backup,
 }: {
   busy: boolean;
   data: Data;
+  today: string;
   change: (d: Data) => void;
   restore: (d: Data) => void;
+  backup: () => void;
 }) {
   const [error, setError] = useState("");
-  function download() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-    );
-    a.download = "orbit-backup.json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }
   return (
     <div className="settings">
       <h1>Settings</h1>
@@ -619,8 +693,11 @@ export function Settings({
           Export a backup before clearing local data or changing devices.
           Backups include all records and preferences in plain text.
         </p>
+        <p className="backed">
+          Last backup: <strong>{ago(data.backedUp, today)}</strong>
+        </p>
         <div className="tools">
-          <button className="secondary" onClick={download}>
+          <button className="secondary" onClick={backup} disabled={busy}>
             Export JSON
           </button>
           <button

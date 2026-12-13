@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0 — 2026-12-13
+
+- Projects. Categories appear in the sidebar with open-task counts. Each opens a filtered task list at its own address (`#tasks/<project>`), and new tasks added there join it.
+- Subtasks. Tasks hold a checklist of up to 50 steps. Rows show progress.
+- The Tasks page groups open tasks by day: Overdue, Today, Tomorrow, each later date, then No date.
+- A row menu moves a task to today, tomorrow or next week, clears its date or deletes it. Every action can be undone.
+- Backup reminders. Settings shows the last export date. Home suggests a backup when there are five or more records and no export for a week. Backup files include the date in their name.
+- A keyboard shortcuts dialog (`?`), `/` to search and `G` then a letter to switch pages.
+- Fixed: clicking Add task with a half-typed subtask no longer misses the button.
+- Backups gain optional `backedUp` and task `steps` fields. Backups from 0.1 and 0.2 still import. Earlier versions cannot read 1.0 backups that use them.
+
 ## 0.2.0 — 2026-12-13
 
 - Tasks are created and edited inline in the list instead of in a dialog. The composer stays open after adding so you can enter several tasks in a row. Escape closes it.

@@ -1341,3 +1341,183 @@ article > section:not(.agenda) {
 .toast button {
   pointer-events: auto;
 }
+/* 1.0: sidebar projects */
+.projects {
+  display: flex;
+  flex-direction: column;
+  margin-top: 18px;
+  min-height: 0;
+}
+.projects small {
+  padding: 0 14px 6px;
+  font-weight: 600;
+}
+.projects ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  max-height: 40vh;
+}
+.projects a {
+  width: 100%;
+  padding: 8px 14px;
+}
+.projects b {
+  width: 19px;
+  text-align: center;
+  font-weight: 500;
+}
+.projects span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collapsed .projects,
+.collapsed .projects small {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .projects {
+    display: none;
+  }
+}
+/* 1.0: day groups on the Tasks page */
+.group + .group,
+.group + .addtask {
+  margin-top: 18px;
+}
+.group h2 {
+  font-size: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+}
+.group h2 small {
+  font-weight: 500;
+}
+/* 1.0: row menu */
+.task {
+  position: relative;
+}
+.menu {
+  position: relative;
+  display: flex;
+}
+.menu .more {
+  padding: 6px;
+  margin-left: 4px;
+  color: var(--muted);
+  opacity: 0;
+}
+.task:hover .more,
+.task:focus-within .more,
+.more[aria-expanded="true"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .menu .more {
+    opacity: 1;
+  }
+}
+[role="menu"] {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 4;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px #0000004d;
+}
+[role="menuitem"] {
+  justify-content: start;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 450;
+}
+[role="menuitem"]:focus-visible {
+  outline-offset: -2px;
+}
+/* 1.0: subtasks */
+.steps {
+  border: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+  color: var(--muted);
+}
+.step input:not([type="checkbox"]) {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  font-size: 13px;
+  outline: none;
+  color: var(--text);
+}
+.step input.done {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.step input[type="checkbox"] {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+.step button {
+  padding: 4px;
+  color: var(--muted);
+}
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* 1.0: shortcuts dialog */
+.shortcuts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.shortcuts div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.shortcuts div:last-child {
+  border: 0;
+}
+.shortcuts dt {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.shortcuts kbd {
+  margin: 0 2px;
+}
+.shortcuts dd {
+  margin: 0;
+  text-align: right;
+}
+.backed {
+  margin: 0;
+}

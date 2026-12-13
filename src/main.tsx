@@ -5,6 +5,8 @@ import {
   fmt,
   load,
   nextDate,
+  projects,
+  shift,
   save,
   type Item,
   type Data,
@@ -17,23 +19,49 @@ import {
   Editor,
   Modal,
   Settings,
+  exportBackup,
   type Composer,
   type Draft,
   type Inline,
 } from "./forms";
 import { I } from "./art";
+import { projectLink } from "./links";
 import logo from "../assets/icon.svg";
 import "./style.css";
 
-type Overlay = { draft: Draft } | { restore: Data } | "Search" | "New";
+type Overlay =
+  { draft: Draft } | { restore: Data } | "Search" | "New" | "Shortcuts";
+// Routes look like #tasks or #tasks/<project>.
 function locationPage() {
-  return (
-    pages.find((p) => p.toLowerCase() === location.hash.slice(1)) ?? "Home"
-  );
+  const head = location.hash.slice(1).split("/")[0];
+  return pages.find((p) => p.toLowerCase() === head) ?? "Home";
 }
+function locationProject() {
+  const [head, ...rest] = location.hash.slice(1).split("/");
+  if (head !== "tasks" || !rest.length) return "";
+  try {
+    return decodeURIComponent(rest.join("/"));
+  } catch {
+    return "";
+  }
+}
+const shortcuts = [
+  ["Q", "Add a task"],
+  ["/ or Ctrl K", "Search"],
+  ["Ctrl Z", "Undo the last completion, move or deletion"],
+  ["G then H", "Go to Home"],
+  ["G then T", "Go to Tasks"],
+  ["G then G", "Go to Goals"],
+  ["G then C", "Go to Calendar"],
+  ["G then S", "Go to Settings"],
+  ["Enter", "Save the task you are editing"],
+  ["Escape", "Close an editor, menu or dialog"],
+  ["?", "Show keyboard shortcuts"],
+];
 function App({ initial }: { initial: RecordState }) {
   const [state, setState] = useState(initial),
     [page, setPage] = useState(locationPage),
+    [project, setProject] = useState(locationProject),
     [collapsed, collapse] = useState(false),
     [now, time] = useState(new Date()),
     [overlay, show] = useState<Overlay | null>(null),
@@ -44,6 +72,7 @@ function App({ initial }: { initial: RecordState }) {
     [inline, setInline] = useState<Inline | null>(null);
   const lock = useRef(false),
     latest = useRef({ add: (_: Kind) => {}, revert: () => {} }),
+    leader = useRef(0),
     pending = useRef<Inline | null>(null),
     [busy, setBusy] = useState(false);
   const today = day(now),
@@ -65,7 +94,11 @@ function App({ initial }: { initial: RecordState }) {
     // Tasks are created inline in the current page's list, like Todoist.
     modal(null);
     if (page === "Home" || page === "Tasks")
-      setInline({ slot: page === "Tasks" ? "list" : "today", date });
+      setInline(
+        page === "Tasks"
+          ? { slot: "list", date, category: project }
+          : { slot: "today", date },
+      );
     else {
       pending.current = { slot: "list", date };
       go("Tasks");
@@ -88,6 +121,7 @@ function App({ initial }: { initial: RecordState }) {
     const timer = setInterval(refresh, 5000);
     function route() {
       setPage(locationPage());
+      setProject(locationProject());
       window.scrollTo(0, 0);
       close();
       setInline(pending.current);
@@ -113,15 +147,40 @@ function App({ initial }: { initial: RecordState }) {
         latest.current.revert();
       }
       if (
-        e.key.toLowerCase() === "q" &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !typing &&
-        !document.querySelector("dialog")
-      ) {
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        typing ||
+        document.querySelector("dialog")
+      )
+        return;
+      const key = e.key.toLowerCase();
+      // "G then a letter" jumps between pages, as in Todoist and Gmail.
+      if (Date.now() - leader.current < 1500) {
+        leader.current = 0;
+        const to = {
+          h: "Home",
+          t: "Tasks",
+          g: "Goals",
+          c: "Calendar",
+          s: "Settings",
+        }[key];
+        if (to) {
+          e.preventDefault();
+          location.hash = to.toLowerCase();
+          return;
+        }
+      }
+      if (key === "g") leader.current = Date.now();
+      else if (key === "q") {
         e.preventDefault();
         latest.current.add("Task");
+      } else if (e.key === "/") {
+        e.preventDefault();
+        modal("Search");
+      } else if (e.key === "?") {
+        e.preventDefault();
+        modal("Shortcuts");
       }
     }
     window.addEventListener("hashchange", route);
@@ -242,6 +301,32 @@ function App({ initial }: { initial: RecordState }) {
       true,
     );
   }
+  function move(t: Task, date: string) {
+    change(
+      {
+        ...data,
+        items: data.items.map((x) => (x.id === t.id ? { ...t, date } : x)),
+      },
+      date
+        ? "Moved to " +
+            (date === today
+              ? "today"
+              : date === shift(today, 1)
+                ? "tomorrow"
+                : fmt(date, {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                  }))
+        : "Date removed",
+      true,
+    );
+  }
+  async function backup() {
+    exportBackup(data);
+    await change({ ...data, backedUp: today }, "Backup exported");
+  }
+  const projectList = projects(data.items);
   const due = data.items.filter(
     (i) => i.kind === "Task" && !i.done && !!i.date && i.date <= today,
   ).length;
@@ -254,6 +339,10 @@ function App({ initial }: { initial: RecordState }) {
     add,
     edit,
     toggle,
+    move,
+    remove: composer.remove,
+    backup,
+    project,
   };
   const results =
     overlay !== "Search"
@@ -275,7 +364,32 @@ function App({ initial }: { initial: RecordState }) {
           <span>Orbit</span>
         </div>
         <nav>
-          {pages.map((p) => (
+          {pages.map((p) => [
+            p === "Settings" && projectList.length > 0 && (
+              <div className="projects" key="projects">
+                <small id="projects-heading">Projects</small>
+                <ul aria-labelledby="projects-heading">
+                  {projectList.map((x) => (
+                    <li key={x.name}>
+                      <a
+                        href={projectLink(x.name)}
+                        aria-label={x.name + " project"}
+                        title={x.name}
+                        aria-current={
+                          page === "Tasks" && project === x.name
+                            ? "page"
+                            : undefined
+                        }
+                      >
+                        <b aria-hidden="true">#</b>
+                        <span>{x.name}</span>
+                        {x.open > 0 && <i className="count">{x.open}</i>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ),
             <a
               key={p}
               aria-label={p}
@@ -290,8 +404,8 @@ function App({ initial }: { initial: RecordState }) {
                   {due}
                 </i>
               )}
-            </a>
-          ))}
+            </a>,
+          ])}
         </nav>
         <button
           className="profile"
@@ -319,7 +433,7 @@ function App({ initial }: { initial: RecordState }) {
             <I n="panel" />
           </button>
           <img src={logo} alt="Orbit" />
-          <strong>{page}</strong>
+          <strong>{page === "Tasks" && project ? "# " + project : page}</strong>
           <button
             className="search"
             aria-label="Search Orbit"
@@ -348,6 +462,8 @@ function App({ initial }: { initial: RecordState }) {
           ) : page === "Settings" ? (
             <Settings
               busy={busy}
+              today={today}
+              backup={backup}
               data={data}
               change={change}
               restore={(restore) => modal({ restore })}
@@ -374,14 +490,35 @@ function App({ initial }: { initial: RecordState }) {
             typeof overlay === "string"
               ? overlay === "New"
                 ? "Create new"
-                : "Search Orbit"
+                : overlay === "Shortcuts"
+                  ? "Keyboard shortcuts"
+                  : "Search Orbit"
               : "draft" in overlay
                 ? (overlay.draft.item ? "Edit " : "New ") +
                   overlay.draft.kind.toLowerCase()
                 : "Replace local data?"
           }
         >
-          {overlay === "New" ? (
+          {overlay === "Shortcuts" ? (
+            <dl className="shortcuts">
+              {shortcuts.map(([k, v]) => (
+                <div key={k}>
+                  <dt>
+                    {k
+                      .split(" ")
+                      .map((part, i) =>
+                        ["then", "or"].includes(part) ? (
+                          <span key={i}> {part} </span>
+                        ) : (
+                          <kbd key={i}>{part}</kbd>
+                        ),
+                      )}
+                  </dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : overlay === "New" ? (
             (Object.keys(kinds) as Kind[]).map((k) => (
               <button key={k} className="row" onClick={() => add(k)}>
                 <I n={kinds[k]} />

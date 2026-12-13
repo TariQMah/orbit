@@ -1,6 +1,6 @@
 # Roadmap
 
-Orbit v0.2.0 is a standalone planner with local data, inline task editing, quick add and recurring tasks. Future candidates are listed here without delivery commitments.
+Orbit 1.0 is a standalone planner with local data. It has inline task editing, quick add, recurring tasks, projects, subtasks and backup reminders. Future candidates are listed here without delivery commitments.
 
 - **Daily routines** — habit tracking, notes and project management.
 - **Insights** — historical productivity statistics beyond the dashboard’s daily count.
