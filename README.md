@@ -86,7 +86,7 @@ Use **Settings → Export JSON** regularly. Backups contain plain text. Keep the
 
 ## Roadmap
 
-Future candidates include habits, notes, projects, longer-term insights and optional sync. See the [roadmap](ROADMAP.md) for the full list. Orbit will remain usable independently.
+Future candidates include habit tracking, richer notes and project management, longer-term insights and optional sync. See the [roadmap](ROADMAP.md) for the full list. Orbit will remain usable independently.
 
 ## Community
 
