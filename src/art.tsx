@@ -1,6 +1,6 @@
 import { memo } from "react";
 const paths = {
-  Dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  Home: "M3 11l9-8 9 8 M5 9v10q0 2 2 2h3v-6h4v6h3q2 0 2-2V9",
   Tasks: "M21 11v8q0 2-2 2H5q-2 0-2-2V5q0-2 2-2h11 M8 11l4 4L22 4",
   Goals:
     "M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M17 12a5 5 0 1 1-5-5 5 5 0 0 1 5 5 M12 12h.1",
@@ -9,6 +9,8 @@ const paths = {
   Settings:
     "M10 2h4l.7 2.7 2 .9 2.6-1.1 2 3.5-2 2v3.5l2 2-2 3.5-2.6-1-2 .9L14 22h-4l-.8-3.1-2-.9-2.6 1-2-3.5 2-2V10l-2-2 2-3.5 2.6 1.1 2-.9z M15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0",
   plus: "M12 5v14M5 12h14",
+  repeat:
+    "M17 2l4 4-4 4 M3 11V9a3 3 0 0 1 3-3h15 M7 22l-4-4 4-4 M21 13v2a3 3 0 0 1-3 3H3",
   close: "M6 6l12 12M6 18L18 6",
   right: "M9 6l6 6-6 6",
   left: "M15 6l-6 6 6 6",
@@ -64,8 +66,8 @@ export const Skyline = memo(function Skyline() {
           <rect width="760" height="200" fill="url(#fade)" />
         </mask>
         <linearGradient id="moon" x2="0" y2="1">
-          <stop stopColor="#d8ccff" />
-          <stop offset="1" stopColor="#8261dc" />
+          <stop stopColor="currentColor" stopOpacity=".5" />
+          <stop offset="1" stopColor="currentColor" stopOpacity=".15" />
         </linearGradient>
       </defs>
       <g mask="url(#haze)">

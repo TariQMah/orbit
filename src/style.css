@@ -5,20 +5,22 @@ body {
   font:
     14px/1.45 system-ui,
     sans-serif;
-  background: #101014;
+  background: #1e1e1e;
 }
 .app {
-  --base: #101014;
-  --panel: #17171d;
-  --side: #141419;
-  --line: #2c2c34;
-  --text: #f2f1f7;
-  --muted: #a6a6b4;
-  --accent: #b39aff;
-  --tint: #292439;
-  --hover: #222229;
-  --red: #ff9b96;
-  --gold: #ecc37b;
+  --base: #1e1e1e;
+  --panel: #242424;
+  --side: #262626;
+  --line: #333333;
+  --text: #ececec;
+  --muted: #a0a0a0;
+  --accent: #ececec;
+  --tint: #363636;
+  --hover: #2c2c2c;
+  --primary: #ececec;
+  --on-primary: #1e1e1e;
+  --red: #ff7a70;
+  --gold: #f0b452;
   --width: 222px;
   color-scheme: dark;
   background: var(--base);
@@ -26,32 +28,36 @@ body {
   min-height: 100dvh;
 }
 .app[data-theme="Light"] {
-  --base: #fafafd;
-  --panel: white;
-  --side: #f4f4f9;
-  --line: #dedee6;
-  --text: #21202b;
-  --muted: #606070;
-  --accent: #6644c1;
-  --tint: #eee8ff;
-  --hover: #f1f0f6;
-  --red: #ae302b;
-  --gold: #926005;
+  --base: #ffffff;
+  --panel: #ffffff;
+  --side: #fcfaf8;
+  --line: #e6e6e6;
+  --text: #202020;
+  --muted: #666666;
+  --accent: #202020;
+  --tint: #efece8;
+  --hover: #f3f1ee;
+  --primary: #202020;
+  --on-primary: #ffffff;
+  --red: #c4372d;
+  --gold: #8f5b00;
   color-scheme: light;
 }
 @media (prefers-color-scheme: light) {
   .app[data-theme="System"] {
-    --base: #fafafd;
-    --panel: white;
-    --side: #f4f4f9;
-    --line: #dedee6;
-    --text: #21202b;
-    --muted: #606070;
-    --accent: #6644c1;
-    --tint: #eee8ff;
-    --hover: #f1f0f6;
-    --red: #ae302b;
-    --gold: #926005;
+    --base: #ffffff;
+    --panel: #ffffff;
+    --side: #fcfaf8;
+    --line: #e6e6e6;
+    --text: #202020;
+    --muted: #666666;
+    --accent: #202020;
+    --tint: #efece8;
+    --hover: #f3f1ee;
+    --primary: #202020;
+    --on-primary: #ffffff;
+    --red: #c4372d;
+    --gold: #8f5b00;
     color-scheme: light;
   }
 }
@@ -141,8 +147,8 @@ button:active {
 .primary:hover,
 .destructive:hover,
 .current:hover {
-  background: #b49bff;
-  color: #201736;
+  background: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
 }
 .primary,
@@ -166,8 +172,10 @@ kbd {
 [role="alert"] {
   color: var(--red);
 }
-.destructive {
-  background: #ff9b96;
+.destructive,
+.destructive:hover {
+  background: var(--red);
+  color: var(--base);
 }
 .Medium {
   color: var(--gold);
@@ -333,7 +341,8 @@ article {
   bottom: 0;
   width: 68%;
   height: 100%;
-  color: var(--accent);
+  color: var(--muted);
+  opacity: 0.7;
   z-index: -1;
 }
 .date {
@@ -445,7 +454,7 @@ section header {
 }
 .done .tick span {
   border-color: var(--accent);
-  color: #201736;
+  color: var(--base);
   background: var(--accent);
 }
 .done .grow {
@@ -652,7 +661,7 @@ dialog {
   animation: appear 0.17s ease-out;
 }
 dialog::backdrop {
-  background: #040409ac;
+  background: #000000a0;
   backdrop-filter: blur(4px);
 }
 body:has(dialog[open]) {
@@ -682,7 +691,7 @@ summary {
 details label {
   margin-top: 10px;
 }
-.toast:not(:empty),
+.toast.shown,
 .error {
   position: fixed;
   bottom: 30px;
@@ -956,7 +965,7 @@ details label {
     font-size: 12px;
     padding: 7px 4px;
   }
-  .toast:not(:empty),
+  .toast.shown,
   .error {
     bottom: 90px;
     width: max-content;
@@ -1160,4 +1169,175 @@ main article > header {
   section .subtle {
     flex: none;
   }
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.addtask {
+  justify-content: start;
+  color: var(--muted);
+  padding: 12px 0;
+  margin-top: 2px;
+}
+.addtask svg {
+  color: var(--accent);
+}
+.addtask:hover {
+  background: none;
+  color: var(--accent);
+}
+.composer {
+  gap: 4px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--base);
+}
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.composer > input,
+.composer > textarea {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  outline: none;
+}
+.composer > .title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.composer > textarea {
+  resize: none;
+  field-sizing: content;
+  min-height: 1lh;
+  max-height: 12lh;
+  font-size: 13px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.chips label {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.chips label:focus-within {
+  border-color: var(--accent);
+}
+.chips input,
+.chips select {
+  background: none;
+  border: 0;
+  padding: 5px 0;
+  font-size: 13px;
+  width: auto;
+  color: var(--text);
+  outline: none;
+}
+.chips [name="category"] {
+  width: 110px;
+}
+.composer footer {
+  gap: 6px;
+  margin: 8px -12px 0;
+  padding: 8px 12px 0;
+  border-top: 1px solid var(--line);
+}
+.composer footer button:not(.primary) {
+  padding: 7px 12px;
+  font-size: 13px;
+  background: var(--hover);
+}
+.composer footer .danger {
+  background: none;
+  padding: 7px;
+}
+.composer .primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+}
+@media (max-width: 680px) {
+  .chips input,
+  .chips select {
+    font-size: 16px;
+  }
+}
+/* Task and goal lists sit directly on the page, like a plain to-do list. */
+article > section:not(.agenda) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.toast.shown {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.toast button {
+  color: inherit;
+  padding: 2px 6px;
+  margin: -2px -6px -2px 0;
+  font-weight: 650;
+  gap: 6px;
+}
+.toast button:hover {
+  background: color-mix(in srgb, var(--base) 15%, transparent);
+  color: inherit;
+}
+.toast kbd {
+  background: none;
+  border-color: color-mix(in srgb, var(--base) 35%, transparent);
+  color: inherit;
+  opacity: 0.75;
+}
+.count {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted);
+}
+.collapsed .count {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .count {
+    display: none;
+  }
+}
+.parsed {
+  margin: 0 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+}
+.parsed mark {
+  background: var(--tint);
+  color: var(--text);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.repeat {
+  display: flex;
+  color: var(--muted);
+}
+.toast button {
+  pointer-events: auto;
 }

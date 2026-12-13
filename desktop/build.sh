@@ -25,4 +25,4 @@ cp LICENSE "$out/LICENSE-Orbit.txt"
 cp assets/icon.svg "$out/orbit.svg"
 rsvg-convert -w 256 -h 256 assets/icon.svg -o "$app/orbit.png"
 node -p 'JSON.stringify({name:"orbit-desktop",productName:"Orbit Desktop",version:require("./package.json").version,main:"main.cjs",license:"MIT"})' > "$app/package.json"
-tar --owner=0 --group=0 --numeric-owner -C "$stage" -czf artifacts/orbit-0.1.0-linux-x64.tar.gz Orbit
+tar --owner=0 --group=0 --numeric-owner -C "$stage" -czf "artifacts/orbit-$(node -p 'require("./package.json").version')-linux-x64.tar.gz" Orbit

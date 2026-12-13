@@ -2,7 +2,9 @@ import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import {
   day,
+  fmt,
   load,
+  nextDate,
   save,
   type Item,
   type Data,
@@ -11,7 +13,14 @@ import {
   type RecordState,
 } from "./model";
 import { Dashboard, Calendar, Lists, kinds, pages, type Page } from "./views";
-import { Editor, Modal, Settings, type Draft } from "./forms";
+import {
+  Editor,
+  Modal,
+  Settings,
+  type Composer,
+  type Draft,
+  type Inline,
+} from "./forms";
 import { I } from "./art";
 import logo from "../assets/icon.svg";
 import "./style.css";
@@ -19,7 +28,7 @@ import "./style.css";
 type Overlay = { draft: Draft } | { restore: Data } | "Search" | "New";
 function locationPage() {
   return (
-    pages.find((p) => p.toLowerCase() === location.hash.slice(1)) ?? "Dashboard"
+    pages.find((p) => p.toLowerCase() === location.hash.slice(1)) ?? "Home"
   );
 }
 function App({ initial }: { initial: RecordState }) {
@@ -30,8 +39,12 @@ function App({ initial }: { initial: RecordState }) {
     [overlay, show] = useState<Overlay | null>(null),
     [error, fail] = useState(""),
     [notice, notify] = useState(""),
-    [query, search] = useState("");
+    [undo, setUndo] = useState<Data | null>(null),
+    [query, search] = useState(""),
+    [inline, setInline] = useState<Inline | null>(null);
   const lock = useRef(false),
+    latest = useRef({ add: (_: Kind) => {}, revert: () => {} }),
+    pending = useRef<Inline | null>(null),
     [busy, setBusy] = useState(false);
   const today = day(now),
     { data } = state;
@@ -48,7 +61,15 @@ function App({ initial }: { initial: RecordState }) {
     location.hash = p.toLowerCase();
   }
   function add(kind: Kind, date = today) {
-    modal({ draft: { kind, date } });
+    if (kind !== "Task") return modal({ draft: { kind, date } });
+    // Tasks are created inline in the current page's list, like Todoist.
+    modal(null);
+    if (page === "Home" || page === "Tasks")
+      setInline({ slot: page === "Tasks" ? "list" : "today", date });
+    else {
+      pending.current = { slot: "list", date };
+      go("Tasks");
+    }
   }
   function edit(item: Item) {
     modal({ draft: { kind: item.kind, item, date: item.date } });
@@ -69,11 +90,38 @@ function App({ initial }: { initial: RecordState }) {
       setPage(locationPage());
       window.scrollTo(0, 0);
       close();
+      setInline(pending.current);
+      pending.current = null;
     }
     function keys(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (!document.querySelector("dialog")) modal("Search");
+      }
+      // Q adds a task, as in Todoist, unless the user is typing somewhere.
+      const target = e.target as HTMLElement;
+      const typing = !!target.closest(
+        "input, textarea, select, [contenteditable]",
+      );
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "z" &&
+        !e.shiftKey &&
+        !typing
+      ) {
+        e.preventDefault();
+        latest.current.revert();
+      }
+      if (
+        e.key.toLowerCase() === "q" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !typing &&
+        !document.querySelector("dialog")
+      ) {
+        e.preventDefault();
+        latest.current.add("Task");
       }
     }
     window.addEventListener("hashchange", route);
@@ -93,12 +141,24 @@ function App({ initial }: { initial: RecordState }) {
   }, [page]);
   useEffect(() => {
     if (notice) {
-      const id = setTimeout(() => notify(""), 2500);
+      const id = setTimeout(
+        () => {
+          notify("");
+          setUndo(null);
+        },
+        undo ? 6000 : 2500,
+      );
       return () => clearTimeout(id);
     }
-  }, [notice]);
-  async function change(next: Data, message = "Preferences saved") {
-    if (lock.current) return;
+  }, [notice, undo]);
+  // Pass undoable for quick actions (completing, deleting) so the toast offers
+  // to put the previous data back.
+  async function change(
+    next: Data,
+    message = "Preferences saved",
+    undoable = false,
+  ) {
+    if (lock.current) return false;
     lock.current = true;
     setBusy(true);
     try {
@@ -106,12 +166,15 @@ function App({ initial }: { initial: RecordState }) {
       fail("");
       show(null);
       notify(message);
+      setUndo(undoable ? data : null);
+      return true;
     } catch (e) {
       fail(
         e instanceof Error && e.message.startsWith("Orbit changed")
           ? e.message
           : "Could not save. Check local storage and try again.",
       );
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -119,7 +182,7 @@ function App({ initial }: { initial: RecordState }) {
   }
   function submit(i: Item) {
     const exists = data.items.some((x) => x.id === i.id);
-    change(
+    return change(
       {
         ...data,
         items: exists
@@ -129,14 +192,68 @@ function App({ initial }: { initial: RecordState }) {
       i.kind + (exists ? " updated" : " created"),
     );
   }
+  const categories = [
+    ...new Set(data.items.map((i) => i.category).filter(Boolean)),
+  ];
+  function remove(item: Item) {
+    return change(
+      { ...data, items: data.items.filter((i) => i.id !== item.id) },
+      item.kind + " deleted",
+      true,
+    );
+  }
+  const composer: Composer = {
+    inline,
+    open: (i) => {
+      fail("");
+      setInline(i);
+    },
+    save: submit,
+    remove: async (t) => {
+      if (await remove(t)) setInline(null);
+    },
+    categories,
+    busy,
+    error,
+    today,
+  };
+  function revert() {
+    if (undo) change(undo, "Undone");
+  }
+  latest.current = { add, revert };
+  // Completing a recurring task schedules its next occurrence instead.
+  function toggle(t: Task) {
+    const next =
+      !t.done && t.repeat
+        ? { ...t, date: nextDate(t.date, t.repeat, today) }
+        : { ...t, done: !t.done };
+    change(
+      { ...data, items: data.items.map((x) => (x.id === t.id ? next : x)) },
+      next.done
+        ? "Task completed"
+        : t.done
+          ? "Task reopened"
+          : "Next due " +
+            fmt(next.date, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+            }),
+      true,
+    );
+  }
+  const due = data.items.filter(
+    (i) => i.kind === "Task" && !i.done && !!i.date && i.date <= today,
+  ).length;
   const props = {
+    composer,
     data,
     today,
     now,
     go,
     add,
     edit,
-    toggle: (t: Task) => submit({ ...t, done: !t.done }),
+    toggle,
   };
   const results =
     overlay !== "Search"
@@ -168,6 +285,11 @@ function App({ initial }: { initial: RecordState }) {
             >
               <I n={p} />
               <span>{p}</span>
+              {p === "Tasks" && due > 0 && (
+                <i className="count" title={due + " due today or overdue"}>
+                  {due}
+                </i>
+              )}
             </a>
           ))}
         </nav>
@@ -219,7 +341,7 @@ function App({ initial }: { initial: RecordState }) {
           </div>
         )}
         <article tabIndex={-1} key={page}>
-          {page === "Dashboard" ? (
+          {page === "Home" ? (
             <Dashboard {...props} />
           ) : page === "Calendar" ? (
             <Calendar {...props} />
@@ -235,8 +357,13 @@ function App({ initial }: { initial: RecordState }) {
           )}
         </article>
       </main>
-      <div role="status" className="toast">
+      <div role="status" className={"toast" + (notice ? " shown" : "")}>
         {notice}
+        {notice && undo && (
+          <button onClick={revert}>
+            Undo <kbd>Ctrl Z</kbd>
+          </button>
+        )}
       </div>
       {overlay && (
         <Modal
@@ -287,18 +414,8 @@ function App({ initial }: { initial: RecordState }) {
               submit={submit}
               close={close}
               saveError={error}
-              remove={(remove) =>
-                change(
-                  {
-                    ...data,
-                    items: data.items.filter((i) => i.id !== remove.id),
-                  },
-                  remove.kind + " deleted",
-                )
-              }
-              categories={[
-                ...new Set(data.items.map((i) => i.category).filter(Boolean)),
-              ]}
+              remove={remove}
+              categories={categories}
             />
           ) : (
             <>

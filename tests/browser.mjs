@@ -103,6 +103,7 @@ async function run(engine) {
     };
     const field = (n) => p.locator("dialog [name=" + n + "]");
     const fill = (n, v) => field(n).fill(v);
+    const task = (n) => p.locator("form.composer [name=" + n + "]");
     const text = (t) => p.getByText(t, { exact: true }).first();
     const audit = async (name) => {
       await p.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
@@ -141,31 +142,36 @@ async function run(engine) {
     await click("Toggle sidebar");
     await click("personalise your workspace");
     await p.getByLabel("Display name").waitFor();
-    await nav("Dashboard");
-    for (const name of ["Add task", "Add goal", "Add event", "Goal", "Event"]) {
+    await nav("Home");
+    for (const name of ["Add goal", "Add event", "Goal", "Event"]) {
       await click(name);
       await click("Close");
     }
+    await click("Add task");
+    assert.equal(await task("date").inputValue(), date);
+    await p.keyboard.press("Escape");
+    await p.locator("form.composer").waitFor({ state: "detached" });
     await click("New");
     await p
       .locator("dialog")
       .getByRole("button", { name: "Task", exact: true })
       .click();
-    await field("title").pressSequentially("Draft for deletion");
-    await fill("notes", "Preserve this while editing.");
-    await click("Create task");
+    assert.equal(await p.locator("dialog").count(), 0);
+    await task("title").pressSequentially("Draft for deletion");
+    await task("notes").fill("Preserve this while editing.");
+    await click("Add task");
+    await text("Draft for deletion").waitFor();
+    assert.equal(await task("title").inputValue(), "");
+    await click("Cancel");
     await text("Draft for deletion").click();
-    await fill("title", "Keep these changes");
+    await task("title").fill("Keep these changes");
     await click("Delete");
-    await p
-      .locator("dialog dialog")
-      .getByRole("button", { name: "Cancel" })
-      .click();
-    assert.equal(await field("title").inputValue(), "Keep these changes");
+    await p.locator("dialog").getByRole("button", { name: "Cancel" }).click();
+    assert.equal(await task("title").inputValue(), "Keep these changes");
     await click("Delete");
     await p.keyboard.press("Escape");
     assert.equal(
-      await field("notes").inputValue(),
+      await task("notes").inputValue(),
       "Preserve this while editing.",
     );
     await click("Delete");
@@ -179,13 +185,14 @@ async function run(engine) {
       ["Read a chapter", "", "Home", "Medium"],
     ]) {
       await click("New task");
-      await fill("title", title);
-      await fill("date", when);
-      await fill("category", cat);
-      await field("priority").selectOption(priority);
-      await click("Create task");
+      await task("title").fill(title);
+      await task("date").fill(when);
+      await task("category").fill(cat);
+      await task("priority").selectOption(priority);
+      await click("Add task");
       await text(title).waitFor();
     }
+    await click("Cancel");
     await click("Overdue");
     assert.deepEqual(await rows(), ["Buy oat milk"]);
     await click("Upcoming");
@@ -206,17 +213,57 @@ async function run(engine) {
     await p.getByLabel("Search list").fill("unknown");
     await click("Clear filters");
     assert.equal((await rows()).length, 3);
-    await nav("Dashboard");
+    // Quick-add syntax, recurring tasks, undo and the Q shortcut.
+    await p.locator("article").focus();
+    await p.keyboard.press("q");
+    await task("title").fill("Water plants tomorrow p1 #Garden every week");
+    await p.locator(".parsed mark").filter({ hasText: "every week" }).waitFor();
+    await click("Add task");
+    await click("Cancel");
+    const plants = p.locator(".task").filter({ hasText: "Water plants" });
+    await plants.getByText("Jun 17").waitFor();
+    await plants.getByText("Garden").waitFor();
+    await plants.getByRole("img", { name: "Repeats weekly" }).waitFor();
+    await plants.locator(".High").waitFor();
+    await p.getByRole("checkbox", { name: "Water plants" }).click();
+    await p.locator(".toast", { hasText: "Next due Wed, Jun 24" }).waitFor();
+    await plants.getByText("Jun 24").waitFor();
+    assert.equal(
+      await p
+        .getByRole("checkbox", { name: "Water plants" })
+        .getAttribute("aria-checked"),
+      "false",
+    );
+    await p.locator(".toast").getByRole("button", { name: /Undo/ }).click();
+    await text("Undone").waitFor();
+    await plants.getByText("Jun 17").waitFor();
+    await p.getByRole("checkbox", { name: "Buy oat milk" }).click();
+    await p.locator(".toast", { hasText: "Task completed" }).waitFor();
+    await p.locator("article").focus();
+    await p.keyboard.press("Control+z");
+    await text("Undone").waitFor();
+    assert.equal(
+      await p
+        .getByRole("checkbox", { name: "Buy oat milk" })
+        .getAttribute("aria-checked"),
+      "false",
+    );
+    await plants.locator(".row").click();
+    await click("Delete");
+    await click("Delete permanently");
+    await plants.waitFor({ state: "detached" });
+    assert.equal(await p.locator(".count").textContent(), "1");
+    await nav("Home");
     await click("View all active goals");
     await click("Active");
-    await nav("Dashboard");
+    await nav("Home");
     await click("View all upcoming events");
     await click("Previous");
     await text("May 2026").waitFor();
     await p.getByLabel("Jump to date").fill("2026-06-18");
     await p.getByRole("button", { name: "2026-06-18 · 1 scheduled" }).click();
     await click("+ Task");
-    assert.equal(await field("date").inputValue(), "2026-06-18");
+    assert.equal(await task("date").inputValue(), "2026-06-18");
     await click("Cancel");
     await click("+ Event");
     await fill("title", "Call the garage");
@@ -267,18 +314,19 @@ async function run(engine) {
     });
     await click("Replace data");
     await p.locator("[data-theme=Dark]").waitFor();
-    await nav("Dashboard");
+    await nav("Home");
     await click("Task");
-    await fill("title", "Test task");
-    await fill("category", "Planning");
-    await field("priority").selectOption("High");
+    await task("title").fill("Test task");
+    await task("category").fill("Planning");
+    await task("priority").selectOption("High");
     await audit("editor");
-    await click("Create task");
+    await click("Add task");
     await text("Test task").waitFor();
     await p.reload();
     await text("Test task").click();
-    await fill("title", "Updated task");
-    await click("Save changes");
+    await task("title").fill("Updated task");
+    await click("Save");
+    await p.locator("form.composer").waitFor({ state: "detached" });
     await nav("Tasks");
     await click("Today");
     await p.getByRole("checkbox").click();
@@ -349,7 +397,7 @@ async function run(engine) {
     await upload(sample);
     await click("Replace data");
     await p.locator("[data-theme=Dark]").waitFor();
-    await nav("Dashboard");
+    await nav("Home");
     await p.getByRole("heading", { name: "Good morning, Alex." }).waitFor();
     await p.locator(".toast:empty").waitFor({ state: "attached" });
     await audit("dashboard");
@@ -371,13 +419,7 @@ async function run(engine) {
     await nav("Settings");
     await p.getByLabel("Appearance").selectOption("Light");
     await p.locator("[data-theme=Light]").waitFor();
-    for (const page of [
-      "Dashboard",
-      "Goals",
-      "Tasks",
-      "Settings",
-      "Calendar",
-    ]) {
+    for (const page of ["Home", "Goals", "Tasks", "Settings", "Calendar"]) {
       await nav(page);
       await audit(page + " light");
     }
@@ -391,23 +433,17 @@ async function run(engine) {
     await fit("mobile month");
     await click("Agenda " + date);
     await text("Design review").waitFor();
-    await nav("Dashboard");
+    await nav("Home");
     await screenshot("mobile");
     await audit("mobile");
     await p.setViewportSize({ width: 320, height: 700 });
-    for (const name of [
-      "Dashboard",
-      "Tasks",
-      "Goals",
-      "Calendar",
-      "Settings",
-    ]) {
+    for (const name of ["Home", "Tasks", "Goals", "Calendar", "Settings"]) {
       await nav(name);
       await fit(name);
     }
     await upload(backup);
     await click("Replace data");
-    await nav("Dashboard");
+    await nav("Home");
     for (const title of ["Updated task", "Meeting", "Walk"]) {
       await p.keyboard.press("Control+k");
       await p.locator("dialog .row").filter({ hasText: title }).click();
@@ -422,12 +458,12 @@ async function run(engine) {
     await other.goto(url);
     await other.getByText("No tasks here").waitFor();
     await click("Task");
-    await fill("title", "Persist this");
-    await click("Create task");
+    await task("title").fill("Persist this");
+    await click("Add task");
     await text("Persist this").waitFor();
     await other.getByRole("button", { name: "Task", exact: true }).click();
     await other.locator("input[name=title]").fill("Stale");
-    await other.getByRole("button", { name: "Create task" }).click();
+    await other.getByRole("button", { name: "Add task" }).click();
     await other
       .getByText(/Orbit changed in another tab/)
       .waitFor({ timeout: 4000 });
@@ -449,8 +485,9 @@ async function run(engine) {
     await tap("Task");
     await phone.locator("[name=title]").fill("Take the train 🚆");
     await phone.locator("[name=category]").fill("Travel");
-    await tap("Create task");
+    await tap("Add task");
     await phone.getByText("Take the train 🚆").waitFor();
+    await tap("Cancel");
     await phone.getByRole("checkbox").tap();
     await phone.locator("[aria-checked=true]").waitFor();
     await phoneNav("Settings");
@@ -472,7 +509,7 @@ async function run(engine) {
     await phone.locator("dialog").waitFor({ state: "detached" });
     await tap("Day");
     await phone.getByText("Rehearsal").waitFor();
-    await phoneNav("Dashboard");
+    await phoneNav("Home");
     await phone.reload();
     await phone.locator("[data-theme=Light] [aria-checked=true]").waitFor();
     await phone.getByText("Practice piano").waitFor();

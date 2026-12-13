@@ -2,7 +2,7 @@
 
 ## Prebuilt download
 
-Download the web ZIP and SHA256SUMS from [GitHub Releases](https://github.com/arthur-devv/orbit/releases/tag/v0.1.0). Verify with `sha256sum --ignore-missing -c SHA256SUMS`, then extract the ZIP into an empty directory. This directory is equivalent to `dist/` below. Serve it using HTTP on localhost or HTTPS on a dedicated host. Opening the HTML file directly is unsupported.
+Download the web ZIP and SHA256SUMS from [GitHub Releases](https://github.com/arthur-devv/orbit/releases/tag/v0.2.0). Verify with `sha256sum --ignore-missing -c SHA256SUMS`, then extract the ZIP into an empty directory. This directory is equivalent to `dist/` below. Serve it using HTTP on localhost or HTTPS on a dedicated host. Opening the HTML file directly is unsupported.
 
 ## Build
 

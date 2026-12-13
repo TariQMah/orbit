@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { schema } from "../src/model.ts";
+import { readFileSync } from "node:fs";
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 
 const dir = await mkdtemp(join(tmpdir(), "orbit-desktop-test-"));
 const env = {
@@ -36,7 +38,7 @@ async function launch() {
 try {
   execFileSync("tar", [
     "-xzf",
-    "artifacts/orbit-0.1.0-linux-x64.tar.gz",
+    "artifacts/orbit-" + version + "-linux-x64.tar.gz",
     "-C",
     dir,
   ]);
@@ -47,7 +49,8 @@ try {
   const title = (value) => p.locator("input[name=title]").fill(value);
   await click("Task");
   await title("Finish the desktop check");
-  await click("Create task");
+  await click("Add task");
+  await click("Cancel");
   await p.getByRole("checkbox").click();
   await p.locator("[aria-checked=true]").waitFor();
   await click("Goal");

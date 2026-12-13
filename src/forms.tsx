@@ -1,12 +1,16 @@
 import { useId, useEffect, useRef, useState, type ReactNode } from "react";
 import { I } from "./art";
+import { version } from "../package.json";
 import {
   suggestedTimes,
   itemSchema,
+  parseQuick,
+  repeats,
   schema,
   type Data,
   type Kind,
   type Item,
+  type Task,
 } from "./model";
 // randomUUID is unavailable on plain HTTP LAN origins.
 function newId() {
@@ -57,6 +61,205 @@ export function Modal({
       {children}
       {error && <p role="alert">{error}</p>}
     </dialog>
+  );
+}
+export type Inline = { slot: string; date: string; task?: Task };
+export type Composer = {
+  inline: Inline | null;
+  open: (i: Inline | null) => void;
+  save: (t: Task) => Promise<boolean>;
+  remove: (t: Task) => void;
+  categories: string[];
+  busy: boolean;
+  error: string;
+  today: string;
+};
+export function RepeatSelect({ value }: { value?: string }) {
+  return (
+    <select name="repeat" defaultValue={value ?? ""}>
+      {repeats.map((r) => (
+        <option key={r} value={r}>
+          {r || "No repeat"}
+        </option>
+      ))}
+    </select>
+  );
+}
+// Todoist-style editor that lives in the list instead of a dialog. Adding keeps
+// it open for the next task; editing closes it after saving.
+export function TaskEditor({
+  c,
+  task,
+  date,
+}: {
+  c: Composer;
+  task?: Task;
+  date: string;
+}) {
+  const id = useId();
+  const [title, setTitle] = useState(task?.title ?? ""),
+    [round, next] = useState(0),
+    [confirm, ask] = useState(false),
+    [error, setError] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  // Quick-add syntax only applies to new tasks, so renaming "Monday standup"
+  // never moves its date.
+  const quick = task ? null : parseQuick(title, c.today);
+  const smart = quick && quick.title && quick.found.length ? quick : null;
+  useEffect(() => {
+    const input = form.current?.querySelector<HTMLInputElement>("[name=title]");
+    input?.focus();
+    input?.scrollIntoView({ block: "nearest" });
+  }, [round]);
+  return (
+    <>
+      <form
+        key={round}
+        ref={form}
+        className="composer"
+        aria-label={task ? "Edit task" : "New task"}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            c.open(null);
+          }
+        }}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const values = Object.fromEntries(new FormData(e.currentTarget));
+          if (smart) {
+            values.title = smart.title;
+            for (const k of ["date", "priority", "category", "repeat"] as const)
+              if (smart[k]) values[k] = smart[k];
+            if (smart.repeat && !values.date) values.date = c.today;
+          }
+          const parsed = itemSchema.safeParse({
+            ...values,
+            kind: "Task",
+            done: task?.done ?? false,
+            id: task?.id ?? newId(),
+          });
+          if (!parsed.success) {
+            const issue = parsed.error.issues[0];
+            setError(
+              issue.path.length
+                ? "Check " + issue.path.join(".") + ". " + issue.message
+                : issue.message,
+            );
+            return;
+          }
+          setError("");
+          if (!(await c.save(parsed.data as Task))) return;
+          if (task) c.open(null);
+          else {
+            setTitle("");
+            next(round + 1);
+          }
+        }}
+      >
+        <input
+          name="title"
+          className="title"
+          aria-label="Task name"
+          placeholder="Task name"
+          required
+          maxLength={150}
+          autoComplete="off"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        {smart && (
+          <p className="parsed" aria-live="polite">
+            {smart.found.map((f) => (
+              <mark key={f}>{f}</mark>
+            ))}
+          </p>
+        )}
+        <textarea
+          name="notes"
+          aria-label="Description"
+          placeholder="Description"
+          rows={1}
+          maxLength={4000}
+          defaultValue={task?.notes}
+        />
+        <div className="chips">
+          <label title="Due date">
+            <I n="Calendar" size={15} />
+            <span className="sr">Due date</span>
+            <input
+              type="date"
+              name="date"
+              min="1000-01-01"
+              max="9999-12-31"
+              defaultValue={date}
+            />
+          </label>
+          <label title="Priority">
+            <I n="flag" size={15} />
+            <span className="sr">Priority</span>
+            <select name="priority" defaultValue={task?.priority ?? "Medium"}>
+              <option>Low</option>
+              <option>Medium</option>
+              <option>High</option>
+            </select>
+          </label>
+          <label title="Repeat">
+            <I n="repeat" size={15} />
+            <span className="sr">Repeat</span>
+            <RepeatSelect value={task?.repeat} />
+          </label>
+          <label title="Category">
+            <span aria-hidden="true">#</span>
+            <span className="sr">Category</span>
+            <input
+              name="category"
+              list={id}
+              maxLength={48}
+              placeholder="Category"
+              defaultValue={task?.category}
+            />
+          </label>
+          <datalist id={id}>
+            {c.categories.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </datalist>
+        </div>
+        {error && <div role="alert">{error}</div>}
+        <footer>
+          {task && (
+            <button
+              type="button"
+              className="danger"
+              aria-label="Delete"
+              title="Delete task"
+              onClick={() => ask(true)}
+            >
+              <I n="trash" size={16} />
+            </button>
+          )}
+          <span className="grow" />
+          <button type="button" onClick={() => c.open(null)}>
+            Cancel
+          </button>
+          <button className="primary" disabled={!title.trim() || c.busy}>
+            {task ? "Save" : "Add task"}
+          </button>
+        </footer>
+      </form>
+      {task && confirm && (
+        <Modal title="Delete task?" error={c.error} close={() => ask(false)}>
+          <p>“{task.title}” will be permanently deleted.</p>
+          <footer>
+            <button onClick={() => ask(false)}>Cancel</button>
+            <button className="destructive" onClick={() => c.remove(task)}>
+              Delete permanently
+            </button>
+          </footer>
+        </Modal>
+      )}
+    </>
   );
 }
 export type Draft = { kind: Kind; item?: Item; date: string };
@@ -157,6 +360,12 @@ export function Editor({
                 <option>Medium</option>
                 <option>High</option>
               </select>
+            </label>
+          )}
+          {kind === "Task" && (
+            <label>
+              Repeat
+              <RepeatSelect value={task?.repeat} />
             </label>
           )}
           {kind === "Event" && (
@@ -444,7 +653,7 @@ export function Settings({
       <section>
         <h2>
           Orbit {location.protocol === "orbit:" && "Desktop"}{" "}
-          <small>v0.1.0</small>
+          <small>v{version}</small>
         </h2>
         <p>
           An independent personal planner for tasks, goals and events. No

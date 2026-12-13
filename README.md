@@ -5,17 +5,17 @@
 Orbit is a personal planner that brings tasks, measurable goals and a calendar into one workspace. Run it as a standalone Linux desktop app or self-host the web version. Start with what’s due today, see the next event and update your longer-term goals as you go.
 
 [![Checks](https://github.com/arthur-devv/orbit/actions/workflows/checks.yml/badge.svg)](https://github.com/arthur-devv/orbit/actions/workflows/checks.yml)
-[**Download for Linux x86-64**](https://github.com/arthur-devv/orbit/releases/download/v0.1.0/orbit-0.1.0-linux-x64.tar.gz) · [All downloads](https://github.com/arthur-devv/orbit/releases/tag/v0.1.0) · [Self-host](docs/self-hosting.md) · [MIT licence](LICENSE)
+[**Download for Linux x86-64**](https://github.com/arthur-devv/orbit/releases/download/v0.2.0/orbit-0.2.0-linux-x64.tar.gz) · [All downloads](https://github.com/arthur-devv/orbit/releases/tag/v0.2.0) · [Self-host](docs/self-hosting.md) · [MIT licence](LICENSE)
 
-![Orbit dashboard showing today's tasks, events, active goals and completion rate](docs/dashboard.png)
+![Orbit home page showing today's tasks, events, active goals and completion rate](docs/dashboard.png)
 
 ## Orbit Desktop
 
-Download the Linux archive and SHA256SUMS from the [release](https://github.com/arthur-devv/orbit/releases/tag/v0.1.0). Verify the checksum and extract it in a fresh directory.
+Download the Linux archive and SHA256SUMS from the [release](https://github.com/arthur-devv/orbit/releases/tag/v0.2.0). Verify the checksum and extract it in a fresh directory.
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf orbit-0.1.0-linux-x64.tar.gz
+tar -xzf orbit-0.2.0-linux-x64.tar.gz
 ./Orbit/orbit-desktop
 ```
 
@@ -23,7 +23,7 @@ Orbit opens in its own window and works offline. Run `./Orbit/install.sh` to add
 
 ## Self-host the web app
 
-Download [orbit-0.1.0-web.zip](https://github.com/arthur-devv/orbit/releases/download/v0.1.0/orbit-0.1.0-web.zip), extract it and serve the extracted directory with a static web server. To try it with Python 3, run the following in that directory and open [localhost:8080](http://localhost:8080).
+Download [orbit-0.2.0-web.zip](https://github.com/arthur-devv/orbit/releases/download/v0.2.0/orbit-0.2.0-web.zip), extract it and serve the extracted directory with a static web server. To try it with Python 3, run the following in that directory and open [localhost:8080](http://localhost:8080).
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1
@@ -51,17 +51,19 @@ Serve the contents of `dist/` at the root of a dedicated site. The browser handl
 
 ## What you can do
 
-- **Dashboard** shows today’s tasks, upcoming events, active goals and the share of tasks due today that are complete. Quick actions open each editor.
-- **Tasks** supports optional due dates, priorities, categories, notes, search and sorting. All, Today, Upcoming and Overdue show open tasks. Completed lets you reopen them.
+- **Home** shows today’s tasks, upcoming events, active goals and the share of tasks due today that are complete. Quick actions open each editor.
+- **Tasks** are added and edited inline in the list. They support optional due dates, priorities, categories, notes, search and sorting. All, Today, Upcoming and Overdue show open tasks. Completed lets you reopen them. The sidebar shows how many tasks are due today or overdue.
+- **Quick add** understands dates, priorities, categories and repeats typed into the task name. `Call mum friday p1 #Family every week` creates a high-priority Family task due Friday that repeats weekly. Detected words are highlighted before you save.
+- **Recurring tasks** repeat daily, on weekdays, weekly, monthly or yearly. Completing one moves it to its next due date.
 - **Goals** combines targets, units, deadlines and current progress. Expand SMART guidance to record your plan and motivation. A goal moves to Completed when you reach its target.
 - **Calendar** combines dated tasks and single-day events. Choose a date for its agenda, or switch between month, week and day. Events use local wall time.
-- **Settings** controls appearance, week start, time format, display name and JSON backups.
+- **Settings** controls the dark, light or system appearance, week start, time format, display name and JSON backups.
 
-Press **Ctrl/⌘ K** to find a record, **Tab** to move between controls and **Escape** to dismiss a dialog. Select a title to edit it.
+Press **Q** to add a task, **Ctrl/⌘ K** to find a record and **Ctrl/⌘ Z** to undo completing or deleting something. **Tab** moves between controls and **Escape** closes an editor or dialog. Select a title to edit it.
 
 ![Calendar month with dated tasks and events](docs/calendar.png)
 
-<img src="docs/mobile.png" alt="Mobile dashboard with bottom navigation" width="300">
+<img src="docs/mobile.png" alt="Mobile home page with bottom navigation" width="300">
 
 ## Where your data lives
 
@@ -85,6 +87,6 @@ Future candidates include habits, notes, projects, longer-term insights and opti
 
 ## Community
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/release-0.1.0.md)
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/release-0.2.0.md)
 
 Orbit is released under the [MIT licence](LICENSE). Both downloads include the project licence and third-party notices.

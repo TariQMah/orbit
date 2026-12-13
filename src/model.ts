@@ -8,6 +8,15 @@ const base = {
   category: z.string().trim().max(48),
   notes: z.string().max(4000),
 };
+export const repeats = [
+  "",
+  "Daily",
+  "Weekdays",
+  "Weekly",
+  "Monthly",
+  "Yearly",
+] as const;
+export type Repeat = (typeof repeats)[number];
 const amount = z.number().min(0).max(1e12);
 export const itemSchema = z
   .discriminatedUnion("kind", [
@@ -17,6 +26,8 @@ export const itemSchema = z
       date: date.or(z.literal("")),
       priority: z.enum(["Low", "Medium", "High"]),
       done: z.boolean(),
+      // Added in 0.2.0. Optional so 0.1.0 backups still import.
+      repeat: z.enum(repeats).default(""),
     }),
     z.strictObject({
       ...base,
@@ -176,4 +187,140 @@ export async function save(data: Data, revision: number) {
   await tx.store.put(next, 1);
   await tx.done;
   return next;
+}
+
+// The next due date of a recurring task after it is completed. It always lands
+// after today, so completing an overdue daily task schedules it for tomorrow.
+export function nextDate(date: string, repeat: Repeat, today: string) {
+  if (!repeat) return date;
+  const step = (d: string) => {
+    if (repeat === "Daily") return shift(d, 1);
+    if (repeat === "Weekly") return shift(d, 7);
+    if (repeat === "Monthly") return shift(d, 1, true);
+    if (repeat === "Yearly") return shift(d, 12, true);
+    let n = shift(d, 1);
+    while ([0, 6].includes(local(n).getDay())) n = shift(n, 1);
+    return n;
+  };
+  let next = step(date || today);
+  while (next <= today) next = step(next);
+  return next;
+}
+const weekdays = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+const months = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
+export type Quick = {
+  title: string;
+  date?: string;
+  priority?: Task["priority"];
+  category?: string;
+  repeat?: Repeat;
+  found: string[];
+};
+// Todoist-style quick add: pulls dates, priorities (p1–p3), #categories and
+// "every …" repeats out of a task name.
+export function parseQuick(text: string, today: string): Quick {
+  const out: Quick = { title: text, found: [] };
+  const take = (re: RegExp, use: (m: RegExpMatchArray) => boolean | void) => {
+    const m = out.title.match(re);
+    if (m && use(m) !== false) {
+      out.title = out.title.replace(m[0], " ");
+      out.found.push(m[0].trim());
+    }
+  };
+  const word = (s: string) => new RegExp("(?:^|\\s)" + s + "(?=\\s|$)", "i");
+  take(
+    word(
+      "(?:every\\s+(day|weekday|week|month|year)|(daily|weekly|monthly|yearly))",
+    ),
+    (m) => {
+      const k = (m[1] ?? m[2]).toLowerCase();
+      out.repeat = (
+        {
+          day: "Daily",
+          daily: "Daily",
+          weekday: "Weekdays",
+          week: "Weekly",
+          weekly: "Weekly",
+          month: "Monthly",
+          monthly: "Monthly",
+          year: "Yearly",
+          yearly: "Yearly",
+        } as const
+      )[k];
+    },
+  );
+  take(word("p([1-3])"), (m) => {
+    out.priority = (["High", "Medium", "Low"] as const)[+m[1] - 1];
+  });
+  take(/(?:^|\s)#([\p{L}\p{N}_-]{1,48})(?=\s|$)/u, (m) => {
+    out.category = m[1];
+  });
+  take(word("(today|tod|tomorrow|tmr|next week)"), (m) => {
+    const k = m[1].toLowerCase();
+    out.date =
+      k === "today" || k === "tod"
+        ? today
+        : k === "next week"
+          ? shift(today, 7 - ((local(today).getDay() + 6) % 7))
+          : shift(today, 1);
+  });
+  if (!out.date)
+    take(word("in (\\d{1,3}) days?"), (m) => {
+      out.date = shift(today, +m[1]);
+    });
+  if (!out.date)
+    take(word("(?:on )?(" + weekdays.join("|") + ")"), (m) => {
+      const target = weekdays.indexOf(m[1].toLowerCase());
+      const gap = (target - local(today).getDay() + 7) % 7 || 7;
+      out.date = shift(today, gap);
+    });
+  if (!out.date)
+    take(
+      word(
+        "(?:(\\d{1,2})\\s+(" +
+          months.join("|") +
+          ")[a-z]*|(" +
+          months.join("|") +
+          ")[a-z]*\\s+(\\d{1,2}))",
+      ),
+      (m) => {
+        const month = months.indexOf((m[2] ?? m[3]).toLowerCase()) + 1;
+        const num = +(m[1] ?? m[4]);
+        let year = +today.slice(0, 4);
+        const make = (y: number) =>
+          String(y).padStart(4, "0") +
+          "-" +
+          String(month).padStart(2, "0") +
+          "-" +
+          String(num).padStart(2, "0");
+        if (num < 1 || num > new Date(year, month, 0).getDate()) return false;
+        if (make(year) < today) year++;
+        if (num > new Date(year, month, 0).getDate()) return false;
+        out.date = make(year);
+      },
+    );
+  out.title = out.title.replace(/\s+/g, " ").trim();
+  out.found.sort((a, b) => text.indexOf(a) - text.indexOf(b));
+  return out;
 }

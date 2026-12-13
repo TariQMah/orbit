@@ -4,11 +4,11 @@ The desktop archive includes Orbit, Electron 45.7.0 and its third-party notices.
 
 ## Run or install
 
-Download `orbit-0.1.0-linux-x64.tar.gz` and `SHA256SUMS` from the [official release](https://github.com/arthur-devv/orbit/releases/tag/v0.1.0). In an empty download directory run
+Download `orbit-0.2.0-linux-x64.tar.gz` and `SHA256SUMS` from the [official release](https://github.com/arthur-devv/orbit/releases/tag/v0.2.0). In an empty download directory run
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf orbit-0.1.0-linux-x64.tar.gz
+tar -xzf orbit-0.2.0-linux-x64.tar.gz
 ./Orbit/orbit-desktop
 ```
 

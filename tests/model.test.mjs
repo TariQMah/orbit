@@ -106,3 +106,48 @@ test("suggested event times stay on the selected day", () => {
     { start: "23:58", end: "23:59" },
   );
 });
+import { nextDate, parseQuick } from "../src/model.ts";
+test("0.1.0 tasks import without a repeat and invalid repeats fail", () => {
+  const parsed = schema.parse({ ...fresh, items: [task] });
+  assert.equal(parsed.items[0].repeat, "");
+  assert.ok(valid({ ...task, repeat: "Weekly" }));
+  assert.ok(!valid({ ...task, repeat: "Hourly" }));
+});
+test("recurring tasks move past today", () => {
+  const today = "2026-06-16"; // Tuesday
+  assert.equal(nextDate("2026-06-16", "Daily", today), "2026-06-17");
+  assert.equal(nextDate("2026-06-10", "Daily", today), "2026-06-17");
+  assert.equal(nextDate("2026-06-16", "Weekly", today), "2026-06-23");
+  assert.equal(nextDate("2026-06-30", "Weekly", today), "2026-07-07");
+  assert.equal(nextDate("2026-01-31", "Monthly", "2026-01-31"), "2026-02-28");
+  assert.equal(nextDate("2028-02-29", "Yearly", "2028-02-29"), "2029-02-28");
+  assert.equal(nextDate("2026-06-19", "Weekdays", "2026-06-19"), "2026-06-22");
+  assert.equal(nextDate("", "Daily", today), "2026-06-17");
+  assert.equal(nextDate("2026-06-16", "", today), "2026-06-16");
+});
+test("quick add pulls details out of the task name", () => {
+  const today = "2026-06-16"; // Tuesday
+  assert.deepEqual(
+    parseQuick("Call mum tomorrow p1 #Family every week", today),
+    {
+      title: "Call mum",
+      date: "2026-06-17",
+      priority: "High",
+      category: "Family",
+      repeat: "Weekly",
+      found: ["tomorrow", "p1", "#Family", "every week"],
+    },
+  );
+  assert.equal(parseQuick("Gym friday", today).date, "2026-06-19");
+  assert.equal(parseQuick("Gym on Tuesday", today).date, "2026-06-23");
+  assert.equal(parseQuick("Review next week", today).date, "2026-06-22");
+  assert.equal(parseQuick("Pay rent in 3 days", today).date, "2026-06-19");
+  assert.equal(parseQuick("Taxes 15 apr", today).date, "2027-04-15");
+  assert.equal(parseQuick("Party Jun 20", today).date, "2026-06-20");
+  assert.equal(parseQuick("Bad date feb 30", today).date, undefined);
+  const plain = parseQuick("Write p10 report#draft todays", today);
+  assert.deepEqual(plain, {
+    title: "Write p10 report#draft todays",
+    found: [],
+  });
+});

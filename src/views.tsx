@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { I, Skyline } from "./art";
+import { TaskEditor, type Composer } from "./forms";
 import {
   clock,
   fmt,
@@ -15,7 +16,7 @@ import {
   type Kind,
 } from "./model";
 export const pages = [
-  "Dashboard",
+  "Home",
   "Tasks",
   "Goals",
   "Calendar",
@@ -30,6 +31,7 @@ export type Props = {
   edit: (item: Item) => void;
   toggle: (t: Task) => void;
   go: (page: Page) => void;
+  composer: Composer;
 };
 export const kinds = {
   Task: "Tasks",
@@ -59,13 +61,15 @@ export function Empty({ kind, add }: { kind: Kind; add: Props["add"] }) {
 function TaskRow({
   task,
   toggle,
-  edit,
   today,
   compact,
+  composer,
 }: { task: Task; compact?: boolean } & Pick<
   Props,
-  "toggle" | "edit" | "today"
+  "toggle" | "edit" | "today" | "composer"
 >) {
+  if (composer.inline?.task?.id === task.id)
+    return <TaskEditor c={composer} task={task} date={task.date} />;
   return (
     <div className={"task " + (task.done ? "done" : "")}>
       <button
@@ -77,8 +81,21 @@ function TaskRow({
       >
         <span>{task.done && <I n="check" size={14} />}</span>
       </button>
-      <button className="row" onClick={() => edit(task)}>
+      <button
+        className="row"
+        onClick={() => composer.open({ slot: "edit", date: task.date, task })}
+      >
         <span className="grow">{task.title}</span>
+        {task.repeat && (
+          <span
+            className="repeat"
+            role="img"
+            aria-label={"Repeats " + task.repeat.toLowerCase()}
+            title={"Repeats " + task.repeat.toLowerCase()}
+          >
+            <I n="repeat" size={14} />
+          </span>
+        )}
         {task.category && <small className="tag">{task.category}</small>}
         {!compact && task.date && (
           <small className={task.date < today && !task.done ? "danger" : ""}>
@@ -103,6 +120,29 @@ function TaskRow({
         </span>
       </button>
     </div>
+  );
+}
+// Shows the inline editor for a slot, or an "Add task" row that opens it.
+function TaskSlot({
+  slot,
+  date,
+  composer,
+  button = true,
+}: {
+  slot: string;
+  date: string;
+  composer: Composer;
+  button?: boolean;
+}) {
+  if (composer.inline?.slot === slot && !composer.inline.task)
+    return <TaskEditor c={composer} date={composer.inline.date} />;
+  return (
+    button && (
+      <button className="addtask" onClick={() => composer.open({ slot, date })}>
+        <I n="plus" size={16} />
+        Add task
+      </button>
+    )
   );
 }
 function GoalRow({
@@ -159,7 +199,8 @@ function SectionTitle({
   );
 }
 export function Dashboard(p: Props) {
-  const { data, today, now, go, add, edit } = p;
+  const { data, today, now, go, add, edit, composer } = p;
+  const composing = composer.inline?.slot === "today";
   const h = now.getHours();
   const tasks = data.items
     .filter((i): i is Task => i.kind === "Task" && i.date === today)
@@ -224,7 +265,11 @@ export function Dashboard(p: Props) {
           {tasks.slice(0, 5).map((task) => (
             <TaskRow {...p} key={task.id} task={task} compact />
           ))}
-          {!tasks.length && <Empty kind="Task" add={add} />}
+          {!tasks.length && !composing ? (
+            <Empty kind="Task" add={add} />
+          ) : (
+            <TaskSlot slot="today" date={today} composer={composer} />
+          )}
         </section>
         <section>
           <SectionTitle title="Upcoming events" page="Calendar" go={go} />
@@ -326,8 +371,9 @@ export function Tabs({
   );
 }
 export function Lists(p: Props & { kind: "Goal" | "Task" }) {
-  const { kind, data, add, today, edit } = p;
+  const { kind, data, add, today, edit, composer } = p;
   const task = kind === "Task";
+  const composing = task && composer.inline?.slot === "list";
   const [filter, set] = useState(task ? "All" : "Active"),
     [query, search] = useState(""),
     [sort, order] = useState("Due date"),
@@ -411,7 +457,15 @@ export function Lists(p: Props & { kind: "Goal" | "Task" }) {
             <GoalRow key={i.id} goal={i} edit={edit} />
           ),
         )}
+        {task && (results.length > 0 || composing) && (
+          <TaskSlot
+            slot="list"
+            date={filter === "Upcoming" ? shift(today, 1) : today}
+            composer={composer}
+          />
+        )}
         {!results.length &&
+          !composing &&
           (cat || query || filter !== (task ? "All" : "Active") ? (
             <div className="empty">
               No matching {kinds[kind].toLowerCase()}.
@@ -436,7 +490,7 @@ function byTime(a: Item, b: Item) {
   const key = (v: Item) => v.date + (v.kind === "Event" ? v.start : "");
   return key(a).localeCompare(key(b));
 }
-export function Calendar({ today, data, edit, add, toggle }: Props) {
+export function Calendar({ today, data, edit, add, toggle, composer }: Props) {
   const [view, set] = useState("Month"),
     [date, pick] = useState(today);
   const month = view === "Month",
@@ -596,7 +650,13 @@ export function Calendar({ today, data, edit, add, toggle }: Props) {
                   </strong>
                 )}
                 <div className="tools">
-                  <button onClick={() => add("Task", d)}>+ Task</button>
+                  <button
+                    onClick={() =>
+                      composer.open({ slot: "agenda:" + d, date: d })
+                    }
+                  >
+                    + Task
+                  </button>
                   <button onClick={() => add("Event", d)}>+ Event</button>
                 </div>
               </header>
@@ -607,6 +667,7 @@ export function Calendar({ today, data, edit, add, toggle }: Props) {
                     today={today}
                     edit={edit}
                     toggle={toggle}
+                    composer={composer}
                     key={i.id}
                   />
                 ) : (
@@ -620,7 +681,16 @@ export function Calendar({ today, data, edit, add, toggle }: Props) {
                     </button>
                   )
                 ),
-              ) ?? <p>Nothing scheduled</p>}
+              ) ??
+                (composer.inline?.slot !== "agenda:" + d && (
+                  <p>Nothing scheduled</p>
+                ))}
+              <TaskSlot
+                slot={"agenda:" + d}
+                date={d}
+                composer={composer}
+                button={false}
+              />
             </section>
           ))
       )}
