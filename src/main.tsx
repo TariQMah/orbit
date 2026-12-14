@@ -67,6 +67,8 @@ function App({ initial }: { initial: RecordState }) {
     [overlay, show] = useState<Overlay | null>(null),
     [error, fail] = useState(""),
     [notice, notify] = useState(""),
+    [toastHover, setToastHover] = useState(false),
+    [toastFocus, setToastFocus] = useState(false),
     [undo, setUndo] = useState<Data | null>(null),
     [query, search] = useState(""),
     [inline, setInline] = useState<Inline | null>(null);
@@ -199,7 +201,7 @@ function App({ initial }: { initial: RecordState }) {
       ?.focus({ preventScroll: true });
   }, [page]);
   useEffect(() => {
-    if (notice) {
+    if (notice && !toastHover && !toastFocus) {
       const id = setTimeout(
         () => {
           notify("");
@@ -209,7 +211,7 @@ function App({ initial }: { initial: RecordState }) {
       );
       return () => clearTimeout(id);
     }
-  }, [notice, undo]);
+  }, [notice, undo, toastHover, toastFocus]);
   // Pass undoable for quick actions (completing, deleting) so the toast offers
   // to put the previous data back.
   async function change(
@@ -473,7 +475,14 @@ function App({ initial }: { initial: RecordState }) {
           )}
         </article>
       </main>
-      <div role="status" className={"toast" + (notice ? " shown" : "")}>
+      <div
+        role="status"
+        className={"toast" + (notice ? " shown" : "")}
+        onMouseEnter={() => setToastHover(true)}
+        onMouseLeave={() => setToastHover(false)}
+        onFocus={() => setToastFocus(true)}
+        onBlur={() => setToastFocus(false)}
+      >
         {notice}
         {notice && undo && (
           <button onClick={revert}>
