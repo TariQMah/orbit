@@ -211,7 +211,13 @@ function App({ initial }: { initial: RecordState }) {
       );
       return () => clearTimeout(id);
     }
-  }, [notice, undo, toastHover, toastFocus]);   useEffect(() => {     if (!undo) {       setToastHover(false);       setToastFocus(false);     }   }, [undo]);
+  }, [notice, undo, toastHover, toastFocus]);
+useEffect(() => {
+  if (!undo) {
+    setToastHover(false);
+    setToastFocus(false);
+  }
+}, [undo]);
   // Pass undoable for quick actions (completing, deleting) so the toast offers
   // to put the previous data back.
   async function change(
@@ -481,7 +487,9 @@ function App({ initial }: { initial: RecordState }) {
         onPointerEnter={() => setToastHover(true)}
         onPointerLeave={() => setToastHover(false)}
         onFocus={() => setToastFocus(true)}
-        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setToastFocus(false); }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setToastFocus(false);
+        }}
       >
         {notice}
         {notice && undo && (
